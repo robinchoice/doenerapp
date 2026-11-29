@@ -114,22 +114,3 @@ jobs:
             git push origin main && exit 0
           done
           exit 1
-
-  # Tells pleasance.org that the app is live with fresh screenshots
-  notify:
-    needs: screenshots
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ secrets.PLEASANCE_DISPATCH_TOKEN }}
-    steps:
-      - name: Send prototype-deployed to robinchoice/pleasance
-        run: |
-          set -euo pipefail
-          if [ -z "$GH_TOKEN" ]; then
-            echo "No PLEASANCE_DISPATCH_TOKEN secret yet, skipping"
-            exit 0
-          fi
-          gh api repos/robinchoice/pleasance/dispatches \
-            -f event_type=prototype-deployed \
-            -f "client_payload[slug]=${GITHUB_REPOSITORY#*/}" \
-            -f "client_payload[sha]=$GITHUB_SHA"

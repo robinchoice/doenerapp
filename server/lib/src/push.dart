@@ -164,12 +164,15 @@ Future<List<Map<String, dynamic>>> _insertEvents(
 
 /// A push is only a signal: each event goes to its user's devices with just
 /// its type and ID. Shipped clients without a fetch key get a neutral text.
-Future<void> _deliver(Deps deps, List<Map<String, dynamic>> recipients, String type, List<Map<String, dynamic>> events) async {
+Future<void> deliverPushEvents(Deps deps, List<Map<String, dynamic>> recipients, String type, List<Map<String, dynamic>> events) async {
   final (neutralTitle, neutralBody) = neutralPushText(type);
+  final byUser = <String, List<Map<String, dynamic>>>{};
+  for (final recipient in recipients) {
+    if ((type == 'friend_request' || type == 'reaction') && recipient['social_pushes'] != true) continue;
+    byUser.putIfAbsent(recipient['user_id'] as String, () => []).add(recipient);
+  }
   for (final event in events) {
-    final devices = [for (final r in recipients)
-      if (r['user_id'] == event['user_id'] &&
-          (!(type == 'friend_request' || type == 'reaction') || r['social_pushes'] == true)) r];
+    final devices = byUser[event['user_id']] ?? const [];
     await _send(deps, [for (final r in devices) if (!(r['has_key'] as bool)) r['token'] as String], title: neutralTitle, body: neutralBody);
     await _send(
       deps,
@@ -244,7 +247,7 @@ Future<void> _pushCheckIn(Deps deps, AuthUser me, Map<String, dynamic> place, St
       actorId: me.id,
     ),
   ];
-  await _deliver(deps, rows, 'friend_check_in', events);
+  await deliverPushEvents(deps, rows, 'friend_check_in', events);
 }
 
 /// Announced shops that opened lately, once each, to everyone in their city
@@ -269,7 +272,7 @@ Future<void> pushOpenings(Deps deps) async {
     final later = {for (final r in rows) r['user_id'] as String}.difference(now);
     final events = await _insertEvents(deps, now, type: 'new_place', title: title, body: body, placeId: placeId);
     await _insertEvents(deps, later, type: 'new_place', title: title, body: body, placeId: placeId, pending: true);
-    await _deliver(deps, rows, 'new_place', events);
+    await deliverPushEvents(deps, rows, 'new_place', events);
   }
 }
 
@@ -316,7 +319,7 @@ Future<void> pushSocial(
         'pending': pending,
       },
     );
-    if (!pending) await _deliver(deps, rows, type, events);
+    if (!pending) await deliverPushEvents(deps, rows, type, events);
   } catch (e, st) {
     print('Social push failed: $e');
     unawaited(Sentry.captureException(e, stackTrace: st));
@@ -350,7 +353,7 @@ Future<void> pushPending(Deps deps) async {
     {'users': {for (final e in events) e['user_id'] as String}.toList()},
   );
   for (final type in {for (final e in events) e['type'] as String}) {
-    await _deliver(deps, recipients, type, [for (final e in events) if (e['type'] == type) e]);
+    await deliverPushEvents(deps, recipients, type, [for (final e in events) if (e['type'] == type) e]);
   }
 }
 

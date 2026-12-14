@@ -125,6 +125,87 @@ void main() {
     expect(api.evaluated, 4);
   });
 
+  test(
+    'regression: multiple numbers for one account keep its first contact name',
+    () async {
+      final api = FakeApi()
+        ..accounts['+4915100000001'] = ('same', 'App name')
+        ..accounts['+4915100000002'] = ('same', 'App name')
+        ..accounts['+4915100000000'] = ('me', 'Ich');
+      final result = await ContactDiscovery(
+        await session(api),
+        contacts: const FakeContacts(_book),
+        open: openFake,
+        region: IsoCode.DE,
+      ).run();
+      expect(
+        [for (final m in result.matches) (m.id, m.name, m.displayName)],
+        [('same', 'Ben Bäcker', 'App name')],
+      );
+    },
+  );
+
+  test('benchmark: cached contact matches preserve first names and sorted results', () async {
+    for (final n in [256, 4096, 16384]) {
+      final outputs = <String, String>{};
+      final entries = <Map<String, String>>[];
+      final book = <AddressBookEntry>[];
+      for (var i = 0; i < n; i++) {
+        final number = '+49151${i.toString().padLeft(8, '0')}';
+        final hex = i.toRadixString(16).padLeft(64, '0');
+        outputs[number] = hex;
+        book.add(
+          AddressBookEntry('Contact ${i.toString().padLeft(6, '0')}', [number]),
+        );
+        entries.add({'tag': discoverTag(hexBytes(hex)), 'box': '$i'});
+      }
+      final db = await newDatabaseFactoryMemory().openDatabase(
+        'benchmark-$n.db',
+      );
+      addTearDown(db.close);
+      final client = MockClient(
+        (request) async => _json({'entries': entries}, 200),
+      );
+      addTearDown(client.close);
+      final s = Session(db, httpClient: client)
+        ..user = const AccountDto(
+          id: 'me',
+          displayName: 'Ich',
+          discoverable: true,
+        )
+        ..apiBase = '';
+      await s.writeDiscoverCache(outputs);
+      final discovery = ContactDiscovery(
+        s,
+        contacts: FakeContacts(book),
+        region: IsoCode.DE,
+        open: (_, box) async => {
+          'id': '${int.parse(box) ~/ 2}',
+          'name': 'App $box',
+        },
+      );
+      final samples = <int>[];
+      for (var run = 0; run < 6; run++) {
+        final watch = Stopwatch()..start();
+        final result = await discovery.run();
+        watch.stop();
+        expect(
+          [for (final m in result.matches) (m.id, m.name, m.displayName)],
+          [
+            for (var i = 0; i < n; i += 2)
+              ('${i ~/ 2}', book[i].name, 'App $i'),
+          ],
+        );
+        expect((result.checked, result.total, result.limited), (n, n, false));
+        if (run > 0) samples.add(watch.elapsedMicroseconds);
+      }
+      samples.sort();
+      debugPrint(
+        'cached discovery n=$n median_us=${samples[2]} (5 runs after warmup); identical matches',
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('the daily quota ends the search, a later run continues', () async {
     final api = FakeApi()
       ..accounts['+4915100000002'] = ('ben', 'Döner-Ben')

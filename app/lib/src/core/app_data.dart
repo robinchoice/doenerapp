@@ -199,6 +199,14 @@ class AppData extends ChangeNotifier {
 
   // MARK: - Visits & reviews
 
+  Map<String, List<LocalVisit>> get visitsByPlace {
+    final grouped = <String, List<LocalVisit>>{};
+    for (final visit in visits) {
+      grouped.putIfAbsent(visit.dto.placeId, () => []).add(visit);
+    }
+    return grouped;
+  }
+
   List<LocalVisit> visitsAt(String placeId) => visits.where((v) => v.dto.placeId == placeId).toList();
 
   Future<void> checkIn(PlaceDto place, {String? foodType}) async {

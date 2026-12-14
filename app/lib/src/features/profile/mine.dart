@@ -24,11 +24,12 @@ class _MyPlacesScreenState extends State<MyPlacesScreen> {
   Widget build(BuildContext context) {
     final data = context.watch<AppData>();
     final diet = context.watch<Session>().diet;
-    final ids = {...data.visits.map((v) => v.dto.placeId), ...data.reviews.keys};
+    final visits = data.visitsByPlace;
+    final ids = {...visits.keys, ...data.reviews.keys};
     final places = [
       for (final id in ids)
         if (data.places[id] case final place?)
-          (place: place, visits: data.visitsAt(id), rating: data.reviews[id]?.dto.headline(diet)),
+          (place: place, visits: visits[id] ?? const <LocalVisit>[], rating: data.reviews[id]?.dto.headline(diet)),
     ];
     switch (_sort) {
       case _Sort.rating:

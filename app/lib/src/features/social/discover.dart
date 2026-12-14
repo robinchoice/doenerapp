@@ -159,6 +159,7 @@ class ContactDiscovery {
     }
 
     final matches = <ContactMatch>[];
+    final matchedIds = <String>{};
     if (outputs.isNotEmpty) {
       final boxes = await _directory();
       for (final MapEntry(key: number, value: hex) in outputs.entries) {
@@ -166,7 +167,7 @@ class ContactDiscovery {
         final box = boxes[discoverTag(output)];
         if (box == null) continue;
         if (await open(output, box) case {'id': final String id, 'name': final String displayName}
-            when id != session.user?.id && !matches.any((m) => m.id == id)) {
+            when id != session.user?.id && matchedIds.add(id)) {
           matches.add(ContactMatch(id, names[number]!, displayName));
         }
       }

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -72,6 +73,25 @@ class FakeServer {
   }
 }
 
+class CountingVisits extends ListBase<LocalVisit> {
+  final List<LocalVisit> rows;
+  int reads = 0;
+  CountingVisits(this.rows);
+  @override
+  int get length => rows.length;
+  @override
+  set length(int value) => throw UnsupportedError('read only');
+  @override
+  LocalVisit operator [](int index) {
+    reads++;
+    return rows[index];
+  }
+
+  @override
+  void operator []=(int index, LocalVisit value) =>
+      throw UnsupportedError('read only');
+}
+
 void main() {
   late FakeServer server;
   late Database db;
@@ -97,6 +117,43 @@ void main() {
         ],
         child: const MaterialApp(home: Scaffold(body: PlaceSearchSheet())),
       ));
+
+  test('regression: grouping visits for all shops reads history only once', () {
+    for (final n in [64, 256, 1024]) {
+      final visits = CountingVisits([
+        for (var i = 0; i < n; i++)
+          LocalVisit(
+            VisitDto(
+              id: '$i',
+              userId: 'u1',
+              userName: 'Robin',
+              placeId: 'p${i ~/ 2}',
+              placeName: 'Shop ${i ~/ 2}',
+              visitedAt: DateTime.utc(2026).subtract(Duration(minutes: i)),
+            ),
+            pending: i.isEven,
+          ),
+      ]);
+      data.visits = visits;
+      final ids = {...visits.map((v) => v.dto.placeId)};
+      final expected = {for (final id in ids) id: data.visitsAt(id)};
+      final before = visits.reads;
+      visits.reads = 0;
+      final grouped = data.visitsByPlace;
+      expect(grouped, expected);
+      expect(grouped.keys.toList(), ids.toList());
+      expect(visits.reads, n);
+      debugPrint(
+        'visit grouping n=$n history reads $before -> ${visits.reads}; identical groups and order',
+      );
+      data.visits = [visits.last];
+      expect(data.visitsByPlace, {
+        visits.last.dto.placeId: [visits.last],
+      });
+    }
+    data.visits = [];
+    expect(data.visitsByPlace, isEmpty);
+  });
 
   test('offline check-ins wait in the queue and sync later', () async {
     server.mode = 'offline';

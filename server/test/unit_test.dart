@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:doener_models/doener_models.dart';
@@ -7,6 +8,7 @@ import 'package:doener_server/src/http.dart';
 import 'package:doener_server/src/photo_metadata.dart';
 import 'package:doener_server/src/places.dart';
 import 'package:doener_server/src/privacy.dart';
+import 'package:doener_server/src/push.dart' show deliverPushEvents;
 import 'package:doener_server/src/social.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,7 +16,121 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
+class CountingRecipients extends ListBase<Map<String, dynamic>> {
+  final List<Map<String, dynamic>> rows;
+  int reads = 0;
+  CountingRecipients(this.rows);
+  @override
+  int get length => rows.length;
+  @override
+  set length(int value) => throw UnsupportedError('read only');
+  @override
+  Map<String, dynamic> operator [](int index) {
+    reads++;
+    return rows[index];
+  }
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) =>
+      throw UnsupportedError('read only');
+}
+
+class RecordingPusher implements Pusher {
+  final sent = <Map<String, Object?>>[];
+  @override
+  Future<List<String>> send(
+    List<String> tokens, {
+    String? title,
+    String? body,
+    Map<String, String> data = const {},
+  }) async {
+    sent.add({'tokens': tokens, 'title': title, 'body': body, 'data': data});
+    return const [];
+  }
+}
+
 void main() {
+  test(
+    'regression: push batches inspect devices once and preserve every delivery',
+    () async {
+      final config = Config(
+        database: Endpoint(host: 'localhost', port: 1, database: 'unused'),
+      );
+      final db = openPool(config);
+      addTearDown(db.close);
+      final client = http.Client();
+      addTearDown(client.close);
+      for (final n in [64, 256, 1024]) {
+        final recipients = CountingRecipients([
+          for (var i = 0; i < n; i++)
+            for (var device = 0; device < 2; device++)
+              {
+                'user_id': '$i',
+                'token': '$i-$device',
+                'has_key': device == 1,
+                'social_pushes': i.isEven,
+              },
+        ]);
+        final events = [
+          for (var i = n - 1; i >= 0; i--) {'user_id': '$i', 'id': 'e$i'},
+          {'user_id': 'missing', 'id': 'missing'},
+          {'user_id': '0', 'id': 'repeat'},
+        ];
+        for (final type in ['new_place', 'friend_request', 'reaction']) {
+          final expected = RecordingPusher();
+          final (title, body) = neutralPushText(type);
+          recipients.reads = 0;
+          for (final event in events) {
+            final devices = [
+              for (final r in recipients)
+                if (r['user_id'] == event['user_id'] &&
+                    (!(type == 'friend_request' || type == 'reaction') ||
+                        r['social_pushes'] == true))
+                  r,
+            ];
+            final legacy = [
+              for (final r in devices)
+                if (!(r['has_key'] as bool)) r['token'] as String,
+            ];
+            final keyed = [
+              for (final r in devices)
+                if (r['has_key'] as bool) r['token'] as String,
+            ];
+            if (legacy.isNotEmpty) {
+              await expected.send(legacy, title: title, body: body);
+            }
+            if (keyed.isNotEmpty) {
+              await expected.send(
+                keyed,
+                data: {'type': type, 'id': event['id']!},
+              );
+            }
+          }
+          final before = recipients.reads;
+          recipients.reads = 0;
+          final actual = RecordingPusher();
+          await deliverPushEvents(
+            Deps(
+              db: db,
+              config: config,
+              mailer: LogMailer(),
+              httpClient: client,
+              pusher: actual,
+            ),
+            recipients,
+            type,
+            events,
+          );
+          expect(actual.sent, expected.sent);
+          expect(recipients.reads, recipients.length);
+          print(
+            'push $type n=$n device reads $before -> ${recipients.reads}; identical deliveries',
+          );
+        }
+      }
+    },
+  );
+
   test('privacy HTML and Markdown describe current sessions, city storage and push contents', () async {
     final html = await privacyPage(Request('GET', Uri.parse('http://localhost/datenschutz'))).readAsString();
     for (final text in [html, privacyPublicPage(english: false).body]) {

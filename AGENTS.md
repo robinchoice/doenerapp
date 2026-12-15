@@ -19,7 +19,7 @@ bash scripts/check-comments.sh &&
 ```
 
 Browser-Tests mit lokalem Server und Testläden aus `server/tool/seed_dev.dart` (README, „Einzeln“). `npm install --no-save --prefix tool playwright`, dann `TEST_API_URL=http://127.0.0.1:8080 node --test tool/ux.test.mjs`.
-Für die Flutter-Webtests zusätzlich `cd app && flutter build web --no-web-resources-cdn`, im lokalen Wegwerfserver `WEB_DIR=../app/build/web` setzen und `TEST_API_URL=http://127.0.0.1:8080 node --test tool/app-ux.test.mjs` im Repo ausführen.
+Für die Flutter-Webtests zusätzlich `cd app && flutter build web --no-web-resources-cdn`, im lokalen Wegwerfserver `WEB_DIR=../app/build/web`, `SIGNUP_ALLOWLIST` und `REVIEW_EMAIL` auf admin@pleasance.org sowie einen synthetischen sechsstelligen `REVIEW_CODE` setzen. Nur für diese Testinstanz denselben Testwert als `TEST_REVIEW_CODE` an den Test übergeben und `TEST_API_URL=http://127.0.0.1:8080 node --test tool/app-ux.test.mjs` im Repo ausführen.
 
 Bei Layoutänderungen die Geräteprüfkriterien in README.md, „Fenstergrößen, Tablets und Foldables“, anwenden. Resize-Tests ersetzen keine Geräte-/Simulatorprüfung; offene Plattformchecks im Abschluss nennen.
 

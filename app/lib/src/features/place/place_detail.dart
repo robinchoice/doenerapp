@@ -46,6 +46,7 @@ class PlaceDetail extends StatefulWidget {
 
 class _PlaceDetailState extends State<PlaceDetail> {
   PlaceSummaryDto? _summary;
+  bool _loadFailed = false;
   List<ReviewDto> _reviews = const [];
 
   @override
@@ -65,13 +66,14 @@ class _PlaceDetailState extends State<PlaceDetail> {
       final results = await Future.wait([api.get('/places/$id/summary'), api.get('/places/$id/reviews')]);
       if (!mounted) return;
       setState(() {
+        _loadFailed = false;
         _summary = PlaceSummaryDto.fromJson(results[0] as Map<String, dynamic>);
         _reviews = [for (final r in results[1] as List) ReviewDto.fromJson(r as Map<String, dynamic>)];
       });
     } on OfflineException {
-      // The place itself is cached; what others say shows up next time.
+      if (mounted) setState(() => _loadFailed = true);
     } on ApiException {
-      // Same.
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -231,7 +233,11 @@ class _PlaceDetailState extends State<PlaceDetail> {
           title: others.isEmpty ? 'Bewertungen' : 'Bewertungen (${others.length})',
           trailing: IconButton(icon: const Icon(Icons.info_outline), tooltip: 'So funktionieren Bewertungen', onPressed: () => showRatingInfo(context)),
         ),
-        if (others.isEmpty)
+        if (_loadFailed && others.isEmpty)
+          const Text('Bewertungen konnten nicht geladen werden. Öffne den Laden später erneut.')
+        else if (_summary == null)
+          const LinearProgressIndicator(semanticsLabel: 'Bewertungen werden geladen')
+        else if (others.isEmpty)
           Text('Von anderen gibt es hier noch keine Bewertung.', style: TextStyle(color: theme.colorScheme.outline))
         else
           for (final r in others)

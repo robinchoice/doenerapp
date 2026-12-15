@@ -26,6 +26,7 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
   final _search = TextEditingController();
   Timer? _debounce;
   bool _searching = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -35,22 +36,30 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
   }
 
   void _changed() {
-    setState(() {});
     _debounce?.cancel();
     final query = _search.text.trim();
-    if (query.length < 2) return;
+    setState(() {
+      _searching = query.length >= 2;
+      _failed = false;
+    });
+    if (!_searching) return;
     _debounce = Timer(const Duration(milliseconds: 300), () async {
-      setState(() => _searching = true);
+      var failed = false;
       final position = context.read<LocationService>().position;
       try {
         // The results land in the app's places, the list below shows them.
         await context.read<AppData>().searchPlaces(query, lat: position?.latitude, lon: position?.longitude);
       } on OfflineException {
-        // The shops on the device are still found.
+        failed = true;
       } on ApiException {
-        // Same.
+        failed = true;
       } finally {
-        if (mounted) setState(() => _searching = false);
+        if (mounted && _search.text.trim() == query) {
+          setState(() {
+            _searching = false;
+            _failed = failed;
+          });
+        }
       }
     });
   }
@@ -77,7 +86,14 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
           decoration: const InputDecoration(hintText: 'Döner-Laden suchen…', prefixIcon: Icon(Icons.search)),
         ),
         const SizedBox(height: 12),
-        if (query.isNotEmpty && places.isEmpty)
+        if (query.length == 1 && places.isEmpty)
+          const Text('Gib mindestens zwei Zeichen ein.')
+        else if (_failed)
+          Semantics(
+            liveRegion: true,
+            child: const Text('Online-Suche fehlgeschlagen. Du siehst nur gespeicherte Läden. Versuch es später erneut.'),
+          )
+        else if (query.isNotEmpty && places.isEmpty)
           _searching
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
               : const EmptyState(
@@ -106,7 +122,7 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
               ),
             ),
           ),
-        if (query.isNotEmpty && widget.onReport != null && !_searching)
+        if (query.length >= 2 && widget.onReport != null && !_searching && !_failed)
           Center(
             child: TextButton.icon(
               icon: const Icon(Icons.add_location_alt_outlined),

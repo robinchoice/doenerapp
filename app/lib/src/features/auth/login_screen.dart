@@ -151,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofillHints: const [AutofillHints.email],
                   autocorrect: false,
                   decoration: const InputDecoration(labelText: 'E-Mail', prefixIcon: Icon(Icons.mail_outline)),
-                  onSubmitted: (_) => _sendCode(),
+                  onEditingComplete: _sendCode,
                 ),
                 if (_codeSent) ...[
                   const SizedBox(height: 12),
@@ -164,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     autofillHints: const [AutofillHints.oneTimeCode],
                     maxLength: 6,
                     decoration: const InputDecoration(labelText: 'Code', prefixIcon: Icon(Icons.pin_outlined)),
-                    onSubmitted: (_) => _verify(),
+                    onEditingComplete: _verify,
                   ),
                 ],
                 if (_error != null) ...[

@@ -222,6 +222,17 @@ void main() {
     expect(find.byIcon(Icons.bug_report_outlined), findsNothing, reason: 'feedback needs an account');
   });
 
+  testWidgets('regression: submitting an invalid email keeps the keyboard ready for correction', (tester) async {
+    await _pumpApp(tester);
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'falsch');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Bitte gib eine gültige E-Mail ein.'), findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('a tap outside a text field closes the keyboard', (tester) async {
     await _pumpApp(tester);
     await tester.tap(find.byType(TextField).first);

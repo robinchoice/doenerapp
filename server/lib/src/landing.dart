@@ -186,11 +186,11 @@ final _de = _Texts(
       'Per QR-Code verbinden, sehen, wer gerade wo isst, und auf ihre Bewertungen reagieren.',
     ),
   ],
-  testH2: 'Teste die App, bevor sie im Store ist.',
+  testH2: 'So bekommst du Zugang',
   testLead:
       'Wir lassen gerade nach und nach Leute rein. Sag uns, welches Handy du hast, dann schicken wir dir die Einladung.',
   formH3: 'Für den Test anmelden',
-  formLead: 'Dauert 20 Sekunden. Wir nutzen die Adresse nur für die Einladung.',
+  formLead: 'Mit dieser E-Mail-Adresse meldest du dich nach der Freischaltung an.',
   testFlight: 'TestFlight',
   apk: 'Download',
   ios: (
@@ -252,10 +252,10 @@ final _en = _Texts(
     ),
     ('👋', 'Connect with friends', 'Connect by QR code, see who’s eating where and react to their ratings.'),
   ],
-  testH2: 'Try the app before it’s in the store.',
+  testH2: 'How to get access',
   testLead: 'We’re letting people in step by step. Tell us which phone you have and we’ll send you the invite.',
   formH3: 'Join the beta',
-  formLead: 'Takes 20 seconds. We only use the address for the invite.',
+  formLead: 'Once you have access, sign in with this email address.',
   testFlight: 'TestFlight',
   apk: 'Download',
   ios: (

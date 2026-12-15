@@ -18,6 +18,8 @@ bash scripts/check-comments.sh &&
 (cd app && flutter pub get && flutter analyze && flutter test)
 ```
 
+Browser-Tests mit lokalem Server und Testläden aus `server/tool/seed_dev.dart` (README, „Einzeln“). `npm install --no-save --prefix tool playwright`, dann `TEST_API_URL=http://127.0.0.1:8080 node --test tool/ux.test.mjs`.
+
 Bei Layoutänderungen die Geräteprüfkriterien in README.md, „Fenstergrößen, Tablets und Foldables“, anwenden. Resize-Tests ersetzen keine Geräte-/Simulatorprüfung; offene Plattformchecks im Abschluss nennen.
 
 Server- und CLI-Tests brauchen Postgres über `TEST_DB_PORT` (README, „Tests“), sonst überspringen sie sich.

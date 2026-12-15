@@ -65,3 +65,18 @@ test('regression: partial and failed searches look like completed empty results'
   await activate('Bosporus');
   await message('Bewertungen konnten nicht geladen');
 });
+
+test('regression: Tab skips all rating controls and the first fork allows a rejected score', async () => {
+  await activate('Bewerten');
+  const sauce = page.locator('input[role="slider"][aria-valuetext^="Soße,"]');
+  await sauce.waitFor({ state: 'attached' });
+  await press('Tab');
+  await press('Tab');
+  await press('ArrowRight');
+  await page.locator('[aria-valuetext="Soße, 1,0 von 5"]').waitFor({ state: 'attached' });
+  await press('ArrowUp');
+  await page.locator('[aria-valuetext="Soße, 1,5 von 5"]').waitFor({ state: 'attached' });
+  const box = await sauce.locator('..').boundingBox();
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await page.locator('[aria-valuetext="Soße, 1,0 von 5"]').waitFor({ state: 'attached' });
+});

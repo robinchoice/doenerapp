@@ -200,11 +200,17 @@ class _ReviewSheetState extends State<ReviewSheet> {
               ],
             ),
           ),
-          DoenerRating(value: value, size: 28, onChanged: (v) => _rate(item, v)),
+          DoenerRating(value: value, label: item.label, size: 28, onChanged: (v) => _rate(item, v)),
           // Fixed slot so the row height doesn't jump when the clear button appears.
           SizedBox.square(
-            dimension: 40,
-            child: value > 0 ? IconButton(icon: const Icon(Icons.cancel, size: 18), onPressed: () => _rate(item, 0)) : null,
+            dimension: 44,
+            child: value > 0
+                ? IconButton(
+                    tooltip: '${item.label} zurücksetzen',
+                    icon: const Icon(Icons.cancel, size: 18),
+                    onPressed: () => _rate(item, 0),
+                  )
+                : null,
           ),
         ],
       ),

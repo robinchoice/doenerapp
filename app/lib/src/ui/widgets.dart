@@ -1,6 +1,7 @@
 import 'package:doener_models/doener_models.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -168,11 +169,13 @@ class DoenerRating extends StatelessWidget {
   final double value;
   final double size;
   final ValueChanged<double>? onChanged;
-  const DoenerRating({super.key, required this.value, this.size = 16, this.onChanged});
+  final String? label;
+  const DoenerRating({super.key, required this.value, this.size = 16, this.onChanged, this.label});
 
   @override
   Widget build(BuildContext context) {
-    final inactive = Theme.of(context).colorScheme.outlineVariant;
+    final colors = Theme.of(context).colorScheme;
+    final inactive = onChanged == null ? colors.outlineVariant : colors.outline;
     final shown = value.halfStep;
     final padding = size * 0.08;
     final cell = size + 2 * padding;
@@ -180,7 +183,7 @@ class DoenerRating extends StatelessWidget {
     var last = value;
     void select(double dx) {
       final i = (dx / cell).floor().clamp(0, 4);
-      final v = dx - i * cell < padding + size / 2 ? i + 0.5 : i + 1.0;
+      final v = i > 0 && dx - i * cell < padding + size / 2 ? i + 0.5 : i + 1.0;
       if (v == last) return;
       last = v;
       onChanged!(v);
@@ -216,12 +219,55 @@ class DoenerRating extends StatelessWidget {
       ],
     );
     if (onChanged == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (d) => select(d.localPosition.dx),
-      onHorizontalDragStart: (d) => select(d.localPosition.dx),
-      onHorizontalDragUpdate: (d) => select(d.localPosition.dx),
-      child: row,
+    final up = value == 0 ? 1.0 : value + 0.5;
+    final down = value - 0.5;
+    String describe(double score) {
+      final text = score == 0 ? 'Nicht bewertet' : '${formatRating(score)} von 5';
+      // Flutter Web labels the wrapper, but the nested range input only gets the value.
+      return kIsWeb && label != null ? '$label, $text' : text;
+    }
+
+    void increase() => onChanged!(up);
+    void decrease() => onChanged!(down);
+
+    return Focus(
+      onKeyEvent: (_, event) {
+        if (event is KeyUpEvent) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.arrowUp) {
+          if (value < 5) increase();
+        } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowDown) {
+          if (value > 1) decrease();
+        } else {
+          return KeyEventResult.ignored;
+        }
+        return KeyEventResult.handled;
+      },
+      child: Semantics(
+        slider: true,
+        label: label,
+        value: describe(value),
+        increasedValue: value < 5 ? describe(up) : null,
+        decreasedValue: value > 1 ? describe(down) : null,
+        onIncrease: value < 5 ? increase : null,
+        onDecrease: value > 1 ? decrease : null,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => select(d.localPosition.dx),
+          onHorizontalDragStart: (d) => select(d.localPosition.dx),
+          onHorizontalDragUpdate: (d) => select(d.localPosition.dx),
+          child: Builder(
+            builder: (context) => Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              foregroundDecoration: Focus.of(context).hasFocus
+                  ? BoxDecoration(border: Border.all(color: context.accent, width: 2), borderRadius: BorderRadius.circular(8))
+                  : null,
+              child: row,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

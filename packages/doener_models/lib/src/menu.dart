@@ -84,6 +84,7 @@ enum RatingItem {
   pide('Pide', '🥟', Diet.vegetarian),
   lahmacun('Lahmacun', '🫓', Diet.all),
   seele('Seele', '🥖', Diet.vegetarian),
+  nudeln('Nudeln', '🍝', Diet.vegetarian),
   veganDoener('Veganer Döner', '🌱', Diet.vegan, hint: 'Seitan oder Soja'),
   veganSauce('Vegane Soße', '🥣', Diet.vegan),
   hummus('Hummus', '🫘', Diet.vegan),
@@ -112,13 +113,13 @@ enum RatingItem {
   /// keys of [newItems]. The JSON carries these in `newerRatings`/`newerItems`.
   /// Clients since then skip names they don't know there, so every item added
   /// from now on goes here.
-  static const newerItems = [groesse];
+  static const newerItems = [groesse, nudeln];
 
   /// Rated on their own: not part of any main score.
   static const sideItems = [groesse];
 
   /// "Was gab's noch?"
-  static const extraItems = [falafel, halloumi, pizza, pide, lahmacun, seele];
+  static const extraItems = [falafel, halloumi, pizza, pide, lahmacun, seele, nudeln];
 
   /// Rated once the place has vegan options.
   static const veganItems = [veganDoener, veganSauce, hummus];
@@ -150,7 +151,7 @@ enum Ingredient {
   mais('Mais', IngredientGroup.special),
   granatapfel('Granatapfelkerne', IngredientGroup.special),
   feta('Feta', IngredientGroup.special),
-  kaese('Käse', IngredientGroup.special),
+  kaese('Käse', IngredientGroup.special, 'Cheese'),
   oliven('Oliven', IngredientGroup.special),
   minze('Minze', IngredientGroup.special),
   sumach('Sumach-Zwiebeln', IngredientGroup.special),
@@ -163,15 +164,18 @@ enum Ingredient {
   scharf('Scharf', IngredientGroup.sauce),
   cocktail('Cocktail', IngredientGroup.sauce),
   tzatziki('Tzatziki', IngredientGroup.sauce),
-  tahini('Tahini', IngredientGroup.sauce);
+  tahini('Tahini', IngredientGroup.sauce),
+  senf('Senf', IngredientGroup.sauce, 'Mustard'),
+  joghurt('Joghurt', IngredientGroup.sauce, 'Yogurt');
 
   final String label;
   final IngredientGroup group;
-  const Ingredient(this.label, this.group);
+  final String labelEn;
+  const Ingredient(this.label, this.group, [String? english]) : labelEn = english ?? label;
 
   /// Additional ingredients travel under `newIngredients`. Clients declare
   /// `x-ingredient-format: 2` before receiving names beyond roteZwiebel.
-  static const newIngredients = [roteZwiebel, kaese];
+  static const newIngredients = [roteZwiebel, kaese, senf, joghurt];
 
   bool get isSpecial => group == IngredientGroup.special;
 }
@@ -266,14 +270,14 @@ class RankBy {
             for (final i in [RatingItem.sauce, RatingItem.fleisch, RatingItem.salat, RatingItem.brot, RatingItem.groesse, RatingItem.falafel, RatingItem.halloumi])
               RankBy.item(i),
             const RankBy.score(Diet.vegan),
-            for (final i in [RatingItem.pizza, RatingItem.pide, RatingItem.lahmacun, RatingItem.seele, RatingItem.ayran]) RankBy.item(i),
+            for (final i in [RatingItem.pizza, RatingItem.pide, RatingItem.lahmacun, RatingItem.seele, RatingItem.nudeln, RatingItem.ayran]) RankBy.item(i),
           ],
         Diet.vegetarian => [
             const RankBy.score(Diet.vegetarian),
             const RankBy.value(Diet.vegetarian),
             for (final i in [RatingItem.falafel, RatingItem.halloumi, RatingItem.groesse]) RankBy.item(i),
             const RankBy.score(Diet.vegan),
-            for (final i in [RatingItem.sauce, RatingItem.salat, RatingItem.brot, RatingItem.pizza, RatingItem.pide, RatingItem.seele, RatingItem.ayran])
+            for (final i in [RatingItem.sauce, RatingItem.salat, RatingItem.brot, RatingItem.pizza, RatingItem.pide, RatingItem.seele, RatingItem.nudeln, RatingItem.ayran])
               RankBy.item(i),
           ],
         Diet.vegan => [

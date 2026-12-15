@@ -184,6 +184,9 @@ class _ReviewSheetState extends State<ReviewSheet> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  String _itemLabel(RatingItem item) =>
+      item == RatingItem.nudeln && Localizations.localeOf(context).languageCode == 'en' ? 'Pasta' : item.label;
+
   Widget _row(RatingItem item) {
     final value = _ratings[item] ?? 0;
     final theme = Theme.of(context);
@@ -195,7 +198,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.label),
+                Text(_itemLabel(item)),
                 if (item.hint != null) Text(item.hint!, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
               ],
             ),
@@ -280,7 +283,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
               children: [
                 for (final i in Ingredient.values.where((i) => i.group == group))
                   FilterChip(
-                    label: Text(i == Ingredient.kaese && Localizations.localeOf(context).languageCode == 'en' ? 'Cheese' : i.label),
+                    label: Text(Localizations.localeOf(context).languageCode == 'en' ? i.labelEn : i.label),
                     selected: _ingredients.contains(i),
                     onSelected: (on) => _expertChange(() => on ? _ingredients.add(i) : _ingredients.remove(i)),
                   ),
@@ -395,7 +398,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
                     for (final item in extras)
                       FilterChip(
                         avatar: Text(item.emoji),
-                        label: Text(item.label),
+                        label: Text(_itemLabel(item)),
                         selected: _extras.contains(item),
                         onSelected: (_) => _toggleExtra(item),
                       ),

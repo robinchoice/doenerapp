@@ -455,6 +455,15 @@ void main() {
       expect(googleCalls, calls + 1, reason: 'asked once per 25 days');
     });
 
+    test('regression: searching by city or shop name with a partial city returns no shops', () async {
+      for (final q in ['BERLIN', 'kebap+ber', 'Ber++Keb']) {
+        final (_, found) = await call('GET', '/places/search?q=$q', token: anna);
+        expect((found as List).map((p) => p['placeId']), ['place-kebap']);
+      }
+      final (_, missing) = await call('GET', '/places/search?q=kebap+hamburg', token: anna);
+      expect(missing, isEmpty);
+    });
+
     test('the shop search finds every known shop by name', () async {
       final (status, found) = await call('GET', '/places/search?q=KEBAP&lat=48&lon=7.85', token: anna);
       expect(status, 200);
@@ -1425,6 +1434,22 @@ void main() {
       expect(ranking['entries'].single['price'], 751);
       final (_, filtered) = await call('GET', '/ranking?lat=52&lon=8&city=Rundstadt&maxPrice=750', token: ute);
       expect(filtered['entries'], isEmpty);
+    });
+
+    test('regression: pasta and extra sauces are missing from the shop summary', () async {
+      await place('t-pasta', 'Pasta Grill', 52.0, 'Pastastadt');
+      await review(ute, 't-pasta', {
+        'newerRatings': {'nudeln': 4.5},
+        'newIngredients': ['senf', 'joghurt'],
+      });
+      final (_, summary) = await call('GET', '/places/t-pasta/summary');
+      expect(summary['newIngredients'], unorderedEquals(['senf', 'joghurt']));
+      expect(summary['newerItems']['nudeln']['average'], 4.5);
+      expect(summary['items'], isNot(contains('nudeln')));
+      final (_, legacy) = await call('GET', '/places/t-pasta/summary', legacyIngredients: true);
+      expect(legacy['newIngredients'], isEmpty);
+      final (_, ranking) = await call('GET', '/ranking?lat=52&lon=8&city=Pastastadt&by=nudeln', token: ute);
+      expect(ranking['entries'].single['place']['placeId'], 't-pasta');
     });
 
     test('cheese and meat distribution are expert facts with majority and tie', () async {

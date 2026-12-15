@@ -430,7 +430,10 @@ class _IngredientsCard extends StatelessWidget {
     final lines = [
       for (final group in IngredientGroup.values)
         if (summary.ingredients.where((i) => i.group == group).toList() case final list when list.isNotEmpty)
-          (group.label, list.map((i) => i == Ingredient.kaese && Localizations.localeOf(context).languageCode == 'en' ? 'Cheese ✨' : i.isSpecial ? '${i.label} ✨' : i.label).join(' · ')),
+          (group.label, list.map((i) {
+            final label = Localizations.localeOf(context).languageCode == 'en' ? i.labelEn : i.label;
+            return i.isSpecial ? '$label ✨' : label;
+          }).join(' · ')),
       if (diet == Diet.all && (summary.meats.isNotEmpty || summary.skewer != null))
         ('Fleisch', [...summary.meats.map((m) => m.label), ?summary.skewer?.label].join(' · ')),
       if (summary.meatDistribution case final distribution? when diet == Diet.all)

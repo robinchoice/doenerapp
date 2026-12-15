@@ -270,7 +270,7 @@ void mountPlaces(Router router, Deps deps) {
     return json(rows.map((r) => placeFromRow(r).toJson()).toList());
   });
 
-  // GET /places/search?q[&lat&lon] — known shops by name, nearest first.
+  // GET /places/search?q[&lat&lon] — known shops by name and city, nearest first.
   // Searches every shop any map has loaded, not only the device's.
   router.get('/places/search', (Request request) async {
     await requireUser(deps, request);
@@ -279,10 +279,12 @@ void mountPlaces(Router router, Deps deps) {
     final near = request.url.queryParameters.containsKey('lat');
     final rows = await query(
       deps.db,
-      'SELECT * FROM active_place_view p WHERE p.name ILIKE @pattern '
+      "SELECT * FROM active_place_view p WHERE concat_ws(' ', p.name, p.city) ILIKE ALL(@patterns:_text) "
       'ORDER BY ${near ? distanceSql('p') : 'p.review_count DESC'}, p.name LIMIT 30',
       {
-        'pattern': '%${q.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%',
+        'patterns': [
+          for (final term in q.split(RegExp(r'\s+'))) '%${term.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%',
+        ],
         if (near) 'lat': queryDouble(request, 'lat'),
         if (near) 'lon': queryDouble(request, 'lon'),
       },

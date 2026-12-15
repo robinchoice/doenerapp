@@ -298,6 +298,21 @@ void main() {
     expect(find.text('Kebap Closed'), findsNothing);
   });
 
+  testWidgets('regression: shop search drops matches by city or combined name and city', (tester) async {
+    data.places.addAll({
+      'p1': _place,
+      'p2': const PlaceDto(placeId: 'p2', name: 'Kebap Grill', latitude: 52.5, longitude: 13.4, city: 'Berlin'),
+    });
+    await pumpSearch(tester);
+    for (final query in ['Berlin', 'KEBAP  ber', 'ber kebap']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Kebap Grill'), findsOneWidget);
+      expect(find.text('Kebap Haus'), findsNothing);
+    }
+  });
+
   testWidgets('search finds shops only the server knows', (tester) async {
     server.searchPlaces = [const PlaceDto(placeId: 'p3', name: 'Izmir Grill', latitude: 52.5, longitude: 13.4, city: 'Berlin')];
     await pumpSearch(tester);

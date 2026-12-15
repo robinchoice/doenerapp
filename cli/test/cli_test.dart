@@ -245,7 +245,8 @@ void main() {
     expect([for (final place in json.json['places']) place['placeId']], ['cli-izmir-far', 'cli-izmir-near']);
 
     expect((await phone.cli(['search', '--name', 'Izmir G'])).out, 'Izmir Grill, Freiburg');
-    expect((await phone.cli(['search', '--name', 'Gibtsnicht'])).out, 'Kein Laden mit diesem Namen bekannt.');
+    expect((await phone.cli(['search', '--name', 'izmir ber'])).out, 'Izmir Kebap, Berlin');
+    expect((await phone.cli(['search', '--name', 'Gibtsnicht'])).out, 'Kein passender Laden bekannt.');
     expect((await phone.cli(['search'])).code, Exit.usage);
     expect((await phone.cli(['search', '--name', 'izmir', '--lat', '48'])).code, Exit.usage);
   });

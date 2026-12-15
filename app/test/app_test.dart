@@ -176,6 +176,27 @@ void main() {
     expect(review.rating, isNull, reason: 'no Döner score without sauce or meat');
   });
 
+  testWidgets('regression: pasta is missing from extra dishes', (tester) async {
+    final data = await _openSheet(tester, const AccountDto(id: 'u1', displayName: 'Robin'));
+    await _rate(tester, 'Soße', 3);
+    await tester.tap(find.text('Pasta'));
+    await tester.pumpAndSettle();
+    await _rate(tester, 'Pasta', 5);
+    await _tapInSheet(tester, find.text('Speichern'));
+    final review = data.reviews['p1']!.dto;
+    expect(review.toJson()['newerRatings'], {'nudeln': 5});
+    expect(review.rating, 3);
+  });
+
+  testWidgets('regression: mustard and yogurt are missing from the sauce picker', (tester) async {
+    final data = await _openSheet(tester, const AccountDto(id: 'u1', displayName: 'Robin', expertMode: true));
+    for (final sauce in ['Mustard', 'Yogurt']) {
+      await _tapInSheet(tester, find.widgetWithText(FilterChip, sauce));
+    }
+    await _tapInSheet(tester, find.text('Speichern'));
+    expect(data.reviews['p1']!.dto.toJson()['newIngredients'], ['senf', 'joghurt']);
+  });
+
   testWidgets('dishes and homemade ayran get their own rating', (tester) async {
     final data = await _openSheet(tester, const AccountDto(id: 'u1', displayName: 'Robin'));
     expect(find.text('Seele'), findsOneWidget);

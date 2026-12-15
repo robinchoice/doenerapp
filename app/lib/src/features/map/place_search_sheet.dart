@@ -67,12 +67,17 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
+    final terms = query.split(RegExp(r'\s+'));
+    final en = Localizations.localeOf(context).languageCode == 'en';
     final position = context.watch<LocationService>().position;
     double distance(PlaceDto p) =>
         Geolocator.distanceBetween(position!.latitude, position.longitude, p.latitude, p.longitude);
     final places = query.isEmpty
         ? <PlaceDto>[]
-        : (context.watch<AppData>().activePlaces.where((p) => p.name.toLowerCase().contains(query)).toList()
+        : (context.watch<AppData>().activePlaces.where((p) {
+            final text = '${p.name} ${p.city ?? ''}'.toLowerCase();
+            return terms.every(text.contains);
+          }).toList()
           ..sort(position == null ? (a, b) => a.name.compareTo(b.name) : (a, b) => distance(a).compareTo(distance(b))));
 
     return ListView(
@@ -83,7 +88,7 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
           controller: _search,
           autofocus: true,
           onChanged: (_) => _changed(),
-          decoration: const InputDecoration(hintText: 'Döner-Laden suchen…', prefixIcon: Icon(Icons.search)),
+          decoration: InputDecoration(hintText: en ? 'Shop name or city' : 'Ladenname oder Ort', prefixIcon: const Icon(Icons.search)),
         ),
         const SizedBox(height: 12),
         if (query.length == 1 && places.isEmpty)
@@ -96,10 +101,12 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
         else if (query.isNotEmpty && places.isEmpty)
           _searching
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-              : const EmptyState(
+              : EmptyState(
                   icon: Icons.search_off,
-                  title: 'Nichts gefunden',
-                  message: 'Kein Döner-Laden mit diesem Namen bekannt. Schieb die Karte dorthin, wo du suchst, und zoom nah heran.',
+                  title: en ? 'No results' : 'Nichts gefunden',
+                  message: en
+                      ? 'Try another shop name or city, or zoom in on the map.'
+                      : 'Prüfe den Ladennamen und den Ort. Du kannst auch auf der Karte näher heranzoomen.',
                 ),
         for (final p in places.take(30))
           Padding(

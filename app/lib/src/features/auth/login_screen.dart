@@ -35,6 +35,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _emailFocus = FocusNode();
+  final _codeFocus = FocusNode();
   final _email = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false;
@@ -46,6 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _emailFocus.dispose();
+    _codeFocus.dispose();
     _email.dispose();
     _code.dispose();
     super.dispose();
@@ -69,7 +73,14 @@ class _LoginScreenState extends State<LoginScreen> {
     } on OfflineException catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_error != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) (_codeSent ? _codeFocus : _emailFocus).requestFocus();
+          });
+        }
+      }
     }
   }
 
@@ -134,6 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 24),
                 TextField(
                   controller: _email,
+                  focusNode: _emailFocus,
                   enabled: !_codeSent && !_busy,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
@@ -145,6 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _code,
+                    focusNode: _codeFocus,
                     enabled: !_busy,
                     autofocus: true,
                     keyboardType: TextInputType.number,
@@ -156,7 +169,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 8),
-                  Text(_error!, style: TextStyle(color: theme.colorScheme.error), textAlign: TextAlign.center),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, style: TextStyle(color: theme.colorScheme.error), textAlign: TextAlign.center),
+                  ),
                 ],
                 if (_signupClosed) ...[
                   const SizedBox(height: 8),

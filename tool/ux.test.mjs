@@ -27,3 +27,18 @@ test('regression: switching languages drops the invitation from the access reque
   }
   await page.close();
 });
+
+test('regression: text on invitations, rating links and posters has insufficient contrast', async () => {
+  const page = await browser.newPage({ baseURL });
+  for (const path of ['/i/invalid', '/b/dev-1', '/aushang/dev-1']) {
+    await page.goto(path);
+    const colors = await page.locator('.button, button, .source').evaluateAll(nodes =>
+      nodes.map(node => getComputedStyle(node).color));
+    assert.deepEqual(colors, {
+      '/i/invalid': ['rgb(23, 23, 26)'],
+      '/b/dev-1': ['rgb(23, 23, 26)', 'rgb(135, 96, 8)', 'rgb(102, 102, 102)'],
+      '/aushang/dev-1': ['rgb(102, 102, 102)', 'rgb(23, 23, 26)'],
+    }[path]);
+  }
+  await page.close();
+});

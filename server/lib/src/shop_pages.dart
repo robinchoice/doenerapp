@@ -45,9 +45,9 @@ Future<Response> reviewLinkPage(Deps deps, Request request, String placeId) asyn
   main { max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
   img { border-radius: 50%; }
   h1 { font-size: 1.5rem; }
-  .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #fff; text-decoration: none; font-weight: 600; }
-  .button.secondary { background: none; color: #ff8c00; border: 2px solid #ff8c00; }
-  .source { font-size: 0.75rem; color: #888; margin-top: 24px; }
+  .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #17171A; text-decoration: none; font-weight: 600; }
+  .button.secondary { background: none; color: #876008; border: 2px solid currentColor; }
+  .source { font-size: 0.75rem; color: #666; margin-top: 24px; }
   .award { margin: 0 0 4px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #965410; }
 </style>
 </head>
@@ -76,8 +76,8 @@ Future<Response> posterPage(Deps deps, Request request, String placeId) async {
   svg { width: min(110mm, 100%); height: auto; }
   .link { font-size: 0.9rem; color: #666; word-break: break-all; }
   .steps { font-size: 1.15rem; margin: 20px 0; }
-  .source { font-size: 0.75rem; color: #888; margin-top: 32px; }
-  button { margin: 24px 0 0; padding: 12px 24px; border: 0; border-radius: 12px; background: #ff8c00; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .source { font-size: 0.75rem; color: #666; margin-top: 32px; }
+  button { margin: 24px 0 0; padding: 12px 24px; border: 0; border-radius: 12px; background: #ff8c00; color: #17171A; font-size: 1rem; font-weight: 600; cursor: pointer; }
   @media print { button { display: none; } body { background: #fff; } }
 </style>
 </head>

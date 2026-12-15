@@ -564,8 +564,8 @@ ${inviter == null ? '' : '<meta property="og:url" content="$base/i/$code">'}
   main { max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
   img { border-radius: 50%; }
   h1 { font-size: 1.5rem; }
-  .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #fff; text-decoration: none; font-weight: 600; }
-  .button.secondary { background: none; color: #ff8c00; border: 2px solid #ff8c00; }
+  .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #17171A; text-decoration: none; font-weight: 600; }
+  .button.secondary { background: none; color: #876008; border: 2px solid currentColor; }
 </style>
 </head>
 <body><main><img src="/icons/Icon-192.png" alt="" width="96" height="96"><h1>$title</h1>$content</main></body>

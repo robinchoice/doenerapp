@@ -16,3 +16,14 @@ for (const [device, options] of Object.entries({ desktop: { viewport: { width: 1
     await page.close();
   });
 }
+
+test('regression: switching languages drops the invitation from the access request', async () => {
+  const page = await browser.newPage({ baseURL });
+  await page.goto('/?von=EXAMPLE&unused=1#test');
+  for (const language of ['English', 'Deutsch']) {
+    await page.getByRole('link', { name: language }).click();
+    assert.equal(new URL(page.url()).search, '?von=EXAMPLE');
+    assert.equal(new URL(page.url()).hash, '#test');
+  }
+  await page.close();
+});

@@ -552,13 +552,16 @@ $features
 
   <footer class="foot">
     <a class="sender" href="https://pleasance.org"><span>${t.sender}</span><span class="mark"><img src="/assets/assets/pleasance-wordmark.svg" alt="Pleasance"><i></i></span></a>
-    <nav><a href="/datenschutz">${t.privacy}</a><a href="https://pleasance.org/impressum">${t.imprint}</a><a href="${t.otherLangPath}">${t.otherLang}</a></nav>
+    <nav><a href="/datenschutz">${t.privacy}</a><a href="https://pleasance.org/impressum">${t.imprint}</a><a id="language" href="${t.otherLangPath}">${t.otherLang}</a></nav>
   </footer>
 </div>
 <script>
   const texts = $platformTexts;
   const box = document.querySelector('.tester'), form = box.querySelector('form'), done = box.querySelector('.done');
   const error = form.querySelector('.error'), submit = form.querySelector('.btn-main');
+  const inviteCode = new URLSearchParams(location.search).get('von');
+  if (inviteCode) document.querySelector('#language').search = new URLSearchParams({von: inviteCode});
+  if (location.hash === '#test') document.querySelector('#language').hash = '#test';
   let platform;
   const choose = (p) => {
     platform = p;
@@ -582,7 +585,7 @@ $features
         method: 'POST',
         headers: {'content-type': 'application/json'},
         // From a friend's invite page (/i/<code>): whose link it was.
-        body: JSON.stringify({email: form.querySelector('input').value, platform, inviteCode: new URLSearchParams(location.search).get('von')}),
+        body: JSON.stringify({email: form.querySelector('input').value, platform, inviteCode}),
       });
       if (!res.ok) throw res.status;
       form.hidden = true;

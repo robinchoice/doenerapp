@@ -80,3 +80,16 @@ test('regression: Tab skips all rating controls and the first fork allows a reje
   await page.mouse.click(box.x + 4, box.y + box.height / 2);
   await page.locator('[aria-valuetext="Soße, 1,0 von 5"]').waitFor({ state: 'attached' });
 });
+
+test('regression: settings save buttons have no accessible name', async () => {
+  await activate('Schließen');
+  await button('Bewerten').waitFor();
+  await activate('Schließen');
+  await button('Laden suchen').waitFor();
+  await activate('Profil');
+  await activate('Einstellungen');
+  await page.getByRole('textbox', { name: 'Anzeigename' }).waitFor();
+  for (const name of ['Anzeigename speichern', 'Backend-URL speichern']) {
+    await button(name).waitFor();
+  }
+});

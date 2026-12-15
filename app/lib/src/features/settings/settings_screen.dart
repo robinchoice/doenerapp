@@ -169,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 decoration: InputDecoration(
                   labelText: 'Anzeigename',
                   errorText: _nameError,
-                  suffixIcon: IconButton(icon: const Icon(Icons.check), onPressed: _saveName),
+                  suffixIcon: IconButton(icon: const Icon(Icons.check), tooltip: 'Anzeigename speichern', onPressed: _saveName),
                 ),
                 onSubmitted: (_) => _saveName(),
               ),
@@ -352,6 +352,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 helperText: 'Leer = Standard. Praktisch zum Testen gegen einen lokalen Server.',
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.check),
+                  tooltip: 'Backend-URL speichern',
                   onPressed: () async {
                     await session.setApiBase(_apiBase.text);
                     if (context.mounted) showMessage(context, 'Backend: ${session.apiBase}');

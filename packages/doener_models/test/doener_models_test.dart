@@ -200,6 +200,35 @@ void main() {
       expect(setByHand.headline(Diet.all), 5, reason: 'the score that counts for the place and the ranking');
     });
 
+    test('regression: a falafel Döner without a score shows no meat-based Döner score', () {
+      final review = ReviewDto(
+        id: 'r',
+        userId: 'u',
+        userName: 'Robin',
+        placeId: 'p',
+        placeName: 'Laden',
+        ratings: const {RatingItem.fleisch: 1, RatingItem.pizza: 5},
+        filling: RatingItem.falafel,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      expect(review.headline(Diet.all), 3, reason: 'no Döner score with falafel, so the average of the dishes');
+    });
+
+    test('regression: an unknown filling from a newer server does not break parsing', () {
+      final json = ReviewDto(
+        id: 'r',
+        userId: 'u',
+        userName: 'Robin',
+        placeId: 'p',
+        placeName: 'Laden',
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ).toJson()
+        ..['filling'] = 'tofu';
+      expect(ReviewDto.fromJson(json).filling, RatingItem.fleisch);
+    });
+
     test('rankings per diet', () {
       expect(RankBy.forDiet(Diet.vegan).first, const RankBy.score(Diet.vegan));
       expect(RankBy.forDiet(Diet.vegetarian).map((r) => r.key), isNot(contains('fleisch')));

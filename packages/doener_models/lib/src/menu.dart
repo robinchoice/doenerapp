@@ -56,9 +56,9 @@ enum Diet {
   /// diet eats: the own main score, else a stricter diet's one, else the
   /// average of the fitting dishes (drinks only when nothing else is rated).
   /// The size alone is no score.
-  double? headline(Map<RatingItem, double> ratings) {
+  double? headline(Map<RatingItem, double> ratings, {RatingItem filling = RatingItem.fleisch}) {
     for (final diet in Diet.values.skip(index)) {
-      final value = diet.score(ratings);
+      final value = diet.score(ratings, filling: filling);
       if (value != null) return value;
     }
     final fitting = {

@@ -666,7 +666,7 @@ class ReviewDto {
 
   /// What the review shows to someone with [diet]. For the Döner the stored
   /// [rating] counts: older reviews may only have that one, or one set by hand.
-  double? headline(Diet diet) => diet == Diet.all && rating != null ? rating! : diet.headline(ratings);
+  double? headline(Diet diet) => diet == Diet.all && rating != null ? rating! : diet.headline(ratings, filling: filling);
 
   static double? doenerScore(Map<RatingItem, double> ratings, RatingItem filling, ReviewDto? previous) {
     if (filling == RatingItem.fleisch &&
@@ -686,7 +686,8 @@ class ReviewDto {
         placeName: j['placeName'] as String,
         rating: _scoreFromJson(j),
         ratings: _ratingsFromJson(j),
-        filling: _enumOrNull(RatingItem.fillings, j['filling']) ?? RatingItem.fleisch,
+        // Unknown fillings from a newer server count as meat, so they can't break this build.
+        filling: RatingItem.fillings.asNameMap()[j['filling']] ?? RatingItem.fleisch,
         veganOptions: j['veganOptions'] as bool?,
         ayranHomemade: j['ayranHomemade'] as bool?,
         halal: j['halal'] as bool?,

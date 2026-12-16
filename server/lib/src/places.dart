@@ -109,6 +109,7 @@ ReviewDto reviewFromRow(Map<String, dynamic> row) => ReviewDto(
       placeName: row['place_name'] as String,
       rating: row['rating'] as double?,
       ratings: ratingsFromRow(row),
+      filling: RatingItem.fillings.byName(row['filling'] as String),
       veganOptions: row['vegan_options'] as bool?,
       ayranHomemade: row['ayran_homemade'] as bool?,
       halal: row['halal'] as bool?,
@@ -378,12 +379,13 @@ void mountPlaces(Router router, Deps deps) {
       final row = await queryOne(
         tx,
         'INSERT INTO reviews (user_id, place_id, rating, vegetarian_rating, vegan_rating, sauce_rating, fleisch_rating, '
-        'brot_rating, vegan_options, ayran_homemade, halal, price, ingredients, meats, skewer, meat_distribution, bread, text) '
+        'brot_rating, filling, vegan_options, ayran_homemade, halal, price, ingredients, meats, skewer, meat_distribution, bread, text) '
         'VALUES (@user:uuid, @place:uuid, @rating:float4, @vegetarian:float4, @vegan:float4, @sauce:float4, @fleisch:float4, '
-        '@brot:float4, @veganOptions:boolean, @ayran:boolean, @halal:boolean, @price:int4, @ingredients:_text, @meats:_text, @skewer:text, @meatDistribution:text, @bread:text, @text) '
+        '@brot:float4, @filling:text, @veganOptions:boolean, @ayran:boolean, @halal:boolean, @price:int4, @ingredients:_text, @meats:_text, @skewer:text, @meatDistribution:text, @bread:text, @text) '
         // Older reviews may only have an overall rating, without sauce, meat or
         // bread. It stays until the review rates the Döner itself.
-        'ON CONFLICT (user_id, place_id) DO UPDATE SET rating = CASE WHEN num_nonnulls(EXCLUDED.sauce_rating, '
+        'ON CONFLICT (user_id, place_id) DO UPDATE SET filling = EXCLUDED.filling, rating = CASE '
+        "WHEN reviews.filling = 'fleisch' AND EXCLUDED.filling = 'fleisch' AND num_nonnulls(EXCLUDED.sauce_rating, "
         'EXCLUDED.fleisch_rating, EXCLUDED.brot_rating, reviews.sauce_rating, reviews.fleisch_rating, reviews.brot_rating) = 0 '
         'THEN reviews.rating ELSE EXCLUDED.rating END, '
         'vegetarian_rating = EXCLUDED.vegetarian_rating, vegan_rating = EXCLUDED.vegan_rating, '
@@ -394,7 +396,8 @@ void mountPlaces(Router router, Deps deps) {
         {
           'user': user.id,
           'place': place['id'],
-          'rating': Diet.all.score(ratings)?.halfStep,
+          'filling': body.filling.name,
+          'rating': Diet.all.score(ratings, filling: body.filling)?.halfStep,
           'vegetarian': Diet.vegetarian.score(ratings)?.halfStep,
           // Whoever found nothing vegan rated no vegan food, a falafel included.
           'vegan': veganOptions == false ? null : Diet.vegan.score(ratings)?.halfStep,

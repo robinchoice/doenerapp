@@ -70,6 +70,10 @@ test('regression: Tab skips all rating controls and the first fork allows a reje
   await activate('Bewerten');
   const sauce = page.locator('input[role="slider"][aria-valuetext^="Soße,"]');
   await sauce.waitFor({ state: 'attached' });
+  for (let i = 0; i < 3; i++) await press('Tab');
+  await press('Space');
+  await page.locator('input[role="slider"][aria-valuetext^="Falafel,"]').waitFor({ state: 'attached' });
+  assert.equal(await page.getByRole('checkbox', { name: '🧆 Falafel' }).count(), 0);
   await press('Tab');
   await press('Tab');
   await press('ArrowRight');

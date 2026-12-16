@@ -486,6 +486,9 @@ final migrations = <List<String>>[
     )''',
     'CREATE INDEX phone_codes_user ON phone_codes (user_id)',
   ],
+  [
+    "ALTER TABLE reviews ADD COLUMN filling text NOT NULL DEFAULT 'fleisch' CHECK (filling IN ('fleisch', 'falafel', 'halloumi'))",
+  ],
 ];
 
 Future<void> migrate(Pool<void> db) async {

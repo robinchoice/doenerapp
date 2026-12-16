@@ -68,7 +68,7 @@ class _RankingScreenState extends State<RankingScreen> {
 
   static String _hint(RankBy by) => switch (by) {
         RankBy(perPrice: true) => 'Note pro Euro des üblichen Preises, nur Läden mit Preisangaben',
-        RankBy(diet: Diet.all) => 'Durchschnitt aus Soße, Fleisch, Salat und Brot',
+        RankBy(diet: Diet.all) => 'Durchschnitt aus Soße, Füllung, Salat und Brot',
         RankBy(diet: Diet.vegetarian) => 'Falafel, Halloumi und veganer Döner mit Soße, Salat und Brot',
         RankBy(diet: Diet.vegan) => 'Falafel, veganer Döner, vegane Soße und Hummus mit Salat und Brot',
         RankBy(item: RatingItem.ayran) => 'Nur selbstgemachter Ayran',

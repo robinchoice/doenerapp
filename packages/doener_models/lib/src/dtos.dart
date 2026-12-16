@@ -1,5 +1,6 @@
 import 'gamification.dart';
 import 'menu.dart';
+import 'validation.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -592,7 +593,7 @@ class PlaceSummaryDto {
 /// Days with a check-in at a place that make the reviewer a regular there.
 const regularVisits = 3;
 
-/// [rating] is the Döner score, derived from sauce, meat and bread — null for
+/// [rating] is the Döner score, derived from sauce, filling, salad and bread — null for
 /// reviews about other food. Facts like [veganOptions] describe the place.
 class ReviewDto {
   final String id;
@@ -605,6 +606,7 @@ class ReviewDto {
   final String placeName;
   final double? rating;
   final Map<RatingItem, double> ratings;
+  final RatingItem filling;
   final bool? veganOptions;
   final bool? ayranHomemade;
 
@@ -642,6 +644,7 @@ class ReviewDto {
     required this.placeName,
     this.rating,
     this.ratings = const {},
+    this.filling = RatingItem.fleisch,
     this.veganOptions,
     this.ayranHomemade,
     this.halal,
@@ -665,6 +668,15 @@ class ReviewDto {
   /// [rating] counts: older reviews may only have that one, or one set by hand.
   double? headline(Diet diet) => diet == Diet.all && rating != null ? rating! : diet.headline(ratings);
 
+  static double? doenerScore(Map<RatingItem, double> ratings, RatingItem filling, ReviewDto? previous) {
+    if (filling == RatingItem.fleisch &&
+        previous != null && previous.filling == RatingItem.fleisch &&
+        !RatingItem.classicItems.any((i) => ratings.containsKey(i) || previous.ratings.containsKey(i))) {
+      return previous.rating;
+    }
+    return Diet.all.score(ratings, filling: filling)?.halfStep;
+  }
+
   factory ReviewDto.fromJson(Json j) => ReviewDto(
         id: j['id'] as String,
         userId: j['userId'] as String,
@@ -674,6 +686,7 @@ class ReviewDto {
         placeName: j['placeName'] as String,
         rating: _scoreFromJson(j),
         ratings: _ratingsFromJson(j),
+        filling: _enumOrNull(RatingItem.fillings, j['filling']) ?? RatingItem.fleisch,
         veganOptions: j['veganOptions'] as bool?,
         ayranHomemade: j['ayranHomemade'] as bool?,
         halal: j['halal'] as bool?,
@@ -703,6 +716,7 @@ class ReviewDto {
         'rating': rating?.round(),
         'score': rating,
         ..._ratingsToJson(ratings),
+        'filling': filling.name,
         'veganOptions': veganOptions,
         'ayranHomemade': ayranHomemade,
         'halal': halal,
@@ -727,6 +741,7 @@ class ReviewDto {
 /// are derived on the server.
 class UpsertReviewRequest {
   final Map<RatingItem, double> ratings;
+  final RatingItem filling;
   final bool? veganOptions;
   final bool? ayranHomemade;
 
@@ -751,6 +766,7 @@ class UpsertReviewRequest {
 
   const UpsertReviewRequest({
     this.ratings = const {},
+    this.filling = RatingItem.fleisch,
     this.veganOptions,
     this.ayranHomemade,
     this.halal,
@@ -767,6 +783,7 @@ class UpsertReviewRequest {
 
   factory UpsertReviewRequest.fromJson(Json j) => UpsertReviewRequest(
         ratings: _ratingsFromJson(j),
+        filling: _enumOrNull(RatingItem.fillings, j['filling']) ?? RatingItem.fleisch,
         veganOptions: j['veganOptions'] as bool?,
         ayranHomemade: j['ayranHomemade'] as bool?,
         halal: j['halal'] as bool?,
@@ -783,6 +800,7 @@ class UpsertReviewRequest {
 
   Json toJson() => {
         ..._ratingsToJson(ratings),
+        'filling': filling.name,
         'veganOptions': veganOptions,
         'ayranHomemade': ayranHomemade,
         'halal': halal,

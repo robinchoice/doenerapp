@@ -354,6 +354,10 @@ void main() {
     expect((await ben.cli(['ranking', '--lat', '47.99', '--lon', '7.84', '--by', 'value'])).out, startsWith('Freiburg, Preis-Leistung:\n 1. Grill Eck'));
     expect((await ben.cli(['ranking', '--lat', '47.99', '--lon', '7.84', '--by', 'groesse'])).out, startsWith('Freiburg, Größe:\n 1. Grill Eck – 4,0'));
 
+    final filled = await ali.cli(['review', '--place', 'cli-rank', '--filling', 'falafel', '--rate', 'falafel=1', '--json']);
+    expect([filled.json['review']['filling'], filled.json['review']['score']], ['falafel', 3]);
+    expect((await ali.cli(['review', '--place', 'cli-rank', '--price', '8'])).out, contains('Döner mit Falafel'));
+
     expect((await ben.cli(['unfriend', '--user', aliUser['id']])).out, 'Verbindung mit $aliName beendet.');
     expect((await ali.cli(['friends'])).out, 'Noch keine Kontakte.');
     expect((await ben.cli(['feed'])).out, 'Noch nichts von deinen Kontakten.');

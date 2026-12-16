@@ -284,10 +284,8 @@ class AppData extends ChangeNotifier {
       userName: user.displayName,
       placeId: place.placeId,
       placeName: place.name,
-      // As on the server: an older overall rating stays until sauce, meat or bread are rated.
-      rating: RatingItem.classicItems.any((i) => request.ratings.containsKey(i) || (previous?.ratings.containsKey(i) ?? false))
-          ? Diet.all.score(request.ratings)?.halfStep
-          : previous?.rating,
+      filling: request.filling,
+      rating: ReviewDto.doenerScore(request.ratings, request.filling, previous),
       ratings: request.ratings,
       veganOptions: request.veganOptions,
       ayranHomemade: request.ayranHomemade,

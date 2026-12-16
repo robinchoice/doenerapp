@@ -14,8 +14,8 @@ import '../../ui/widgets.dart';
 enum _Answer { yes, no, unknown }
 
 /// What the card at the top rates: the Döner, or the food without meat.
-List<RatingItem> _mainItems(Diet diet) => switch (diet) {
-      Diet.all => RatingItem.doenerItems,
+List<RatingItem> _mainItems(Diet diet, RatingItem filling) => switch (diet) {
+      Diet.all => diet.scoreItems(filling),
       Diet.vegetarian => const [RatingItem.falafel, RatingItem.halloumi, RatingItem.sauce, RatingItem.salat, RatingItem.brot],
       Diet.vegan => const [
           RatingItem.veganDoener,
@@ -26,8 +26,6 @@ List<RatingItem> _mainItems(Diet diet) => switch (diet) {
           RatingItem.brot,
         ],
     };
-
-String _mainTitle(Diet diet) => switch (diet) { Diet.all => '🥙 Döner', Diet.vegetarian => '🧆 Ohne Fleisch', Diet.vegan => '🌱 Vegan' };
 
 /// Pops `true` when a review was saved. Experts start from what others said
 /// "mit allem" means here ([summary]).
@@ -43,7 +41,16 @@ class ReviewSheet extends StatefulWidget {
 class _ReviewSheetState extends State<ReviewSheet> {
   late final LocalReview? _local = context.read<AppData>().reviews[widget.place.placeId];
   late final ReviewDto? _existing = _local?.dto;
-  late final bool _checkedIn = (_existing?.onSite ?? false) || context.read<AppData>().visitsAt(widget.place.placeId).isNotEmpty;
+  late final _visit = context.read<AppData>().visitsAt(widget.place.placeId).firstOrNull?.dto;
+  late final bool _checkedIn = (_existing?.onSite ?? false) || _visit != null;
+  late RatingItem _filling = _existing?.filling ?? _initialFilling();
+
+  RatingItem _initialFilling() {
+    final visit = _visit;
+    if (_diet != Diet.all || visit == null || DateTime.now().difference(visit.visitedAt) > toReviewWindow) return RatingItem.fleisch;
+    return RatingItem.fillings.asNameMap()[visit.foodType] ?? RatingItem.fleisch;
+  }
+
   late final Diet _diet = context.read<Session>().diet;
   late final bool _expert = context.read<Session>().expertMode;
   late final _text = TextEditingController(text: _existing?.text);
@@ -165,6 +172,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
           widget.place,
           UpsertReviewRequest(
             ratings: Map.of(_ratings),
+            filling: _filling,
             veganOptions: _bool(_vegan),
             ayranHomemade: _bool(_ayran),
             halal: _bool(_halal),
@@ -322,12 +330,10 @@ class _ReviewSheetState extends State<ReviewSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final main = _mainItems(_diet);
+    final main = _mainItems(_diet, _filling);
     final extras = [for (final item in RatingItem.extraItems) if (_diet.allows(item.diet) && !main.contains(item)) item];
-    // An older review may only have an overall rating; it shows until sauce, meat or bread get one.
-    final keepsOld = _diet == Diet.all &&
-        !RatingItem.classicItems.any((i) => _ratings.containsKey(i) || (_existing?.ratings.containsKey(i) ?? false));
-    final score = _diet.score(_ratings)?.halfStep ?? (keepsOld ? _existing?.rating : null) ?? 0;
+    final score = (_diet == Diet.all ? ReviewDto.doenerScore(_ratings, _filling, _existing) : _diet.score(_ratings)?.halfStep) ?? 0;
+    final english = Localizations.localeOf(context).languageCode == 'en';
     return SheetForm(
       action: FilledButton(onPressed: _canSave ? _save : null, child: const Text('Speichern')),
       children: [
@@ -338,7 +344,26 @@ class _ReviewSheetState extends State<ReviewSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_mainTitle(_diet), style: theme.textTheme.titleSmall),
+              Text(switch (_diet) {
+                Diet.all => english ? '🥙 Döner with' : '🥙 Döner mit',
+                Diet.vegetarian => '🧆 Ohne Fleisch',
+                Diet.vegan => '🌱 Vegan',
+              }, style: theme.textTheme.titleSmall),
+              if (_diet == Diet.all)
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final item in RatingItem.fillings)
+                      ChoiceChip(
+                        label: Text(english && item == RatingItem.fleisch ? 'Meat' : item.label),
+                        selected: _filling == item,
+                        onSelected: (_) => setState(() {
+                          if (_ratings.containsKey(_filling)) _extras.add(_filling);
+                          _filling = item;
+                        }),
+                      ),
+                  ],
+                ),
               for (final item in main) _row(item),
               const Divider(height: 20),
               Wrap(
@@ -404,6 +429,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
                       ),
                   ],
                 ),
+                if (_diet == Diet.all && _filling != RatingItem.fleisch && _ratings.containsKey(RatingItem.fleisch)) _row(RatingItem.fleisch),
                 for (final item in extras)
                   if (_extras.contains(item)) _row(item),
               ],

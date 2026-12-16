@@ -16,8 +16,8 @@ enum Diet {
   String get scoreLabel => switch (this) { all => 'Gesamt', vegetarian => 'Ohne Fleisch', vegan => 'Vegan' };
 
   /// Items whose average makes up the main score.
-  List<RatingItem> get scoreItems => switch (this) {
-        all => const [RatingItem.sauce, RatingItem.fleisch, RatingItem.salat, RatingItem.brot],
+  List<RatingItem> scoreItems(RatingItem filling) => switch (this) {
+        all => [RatingItem.sauce, filling, RatingItem.salat, RatingItem.brot],
         vegetarian => const [
             RatingItem.falafel,
             RatingItem.halloumi,
@@ -38,17 +38,17 @@ enum Diet {
 
   /// A review only counts for the main score once it rates one of these — a
   /// rated bread or salad alone says nothing about the Döner, the falafel or the vegan food.
-  List<RatingItem> get scoreRequires => switch (this) {
-        all => const [RatingItem.sauce, RatingItem.fleisch],
+  List<RatingItem> scoreRequires(RatingItem filling) => switch (this) {
+        all => [RatingItem.sauce, filling],
         vegetarian => const [RatingItem.falafel, RatingItem.halloumi, RatingItem.veganDoener],
         vegan => const [RatingItem.falafel, RatingItem.veganDoener, RatingItem.veganSauce, RatingItem.hummus],
       };
 
   /// Main score of one review: the average of its [scoreItems], or null if
   /// it rates none of [scoreRequires].
-  double? score(Map<RatingItem, double> ratings) {
-    if (!scoreRequires.any(ratings.containsKey)) return null;
-    final rated = [for (final item in scoreItems) ?ratings[item]];
+  double? score(Map<RatingItem, double> ratings, {RatingItem filling = RatingItem.fleisch}) {
+    if (!scoreRequires(filling).any(ratings.containsKey)) return null;
+    final rated = [for (final item in scoreItems(filling)) ?ratings[item]];
     return rated.reduce((a, b) => a + b) / rated.length;
   }
 
@@ -99,6 +99,7 @@ enum RatingItem {
   final String? hint;
   const RatingItem(this.label, this.emoji, this.diet, {this.hint});
 
+  static const fillings = [fleisch, falafel, halloumi];
   static const doenerItems = [sauce, fleisch, salat, brot];
 
   /// Rated from the start: fields of their own in the JSON and columns of

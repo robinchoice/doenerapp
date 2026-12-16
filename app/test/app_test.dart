@@ -12,12 +12,18 @@ import 'package:sembast/sembast_memory.dart' hide Finder;
 const _place = PlaceDto(placeId: 'p1', name: 'Kebap Haus', latitude: 48, longitude: 7.85);
 
 /// The review sheet as the place detail opens it, for [account].
-Future<AppData> _openSheet(WidgetTester tester, AccountDto account, {PlaceSummaryDto? summary, ReviewDto? existing}) async {
+Future<AppData> _openSheet(WidgetTester tester, AccountDto account, {PlaceSummaryDto? summary, ReviewDto? existing, String? foodType}) async {
   tester.view.physicalSize = const Size(1170, 6000);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final data = (await tester.runAsync(_appData))!;
   data.session.user = account;
+  if (foodType != null) {
+    data.visits.add(LocalVisit(VisitDto(
+      id: 'v1', userId: account.id, userName: account.displayName, placeId: _place.placeId,
+      placeName: _place.name, visitedAt: DateTime.now(), foodType: foodType,
+    )));
+  }
   if (existing != null) data.reviews[_place.placeId] = LocalReview(existing);
   await tester.pumpWidget(
     MultiProvider(
@@ -50,7 +56,8 @@ Future<void> _tapInSheet(WidgetTester tester, Finder finder) async {
 
 /// Taps the [value]th fork in the rating row of [label].
 Future<void> _rate(WidgetTester tester, String label, int value) async {
-  final row = find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+  final rows = find.byWidgetPredicate((w) => w is Row && w.children.any((c) => c is DoenerRating));
+  final row = find.ancestor(of: find.text(label), matching: rows);
   final fork = find.descendant(of: row, matching: find.byType(AnimatedScale)).at(value - 1);
   await tester.tapAt(tester.getCenter(fork) + const Offset(2, 0)); // right half: the full value
   await tester.pumpAndSettle();
@@ -176,6 +183,35 @@ void main() {
     expect(review.rating, isNull, reason: 'no Döner score without sauce or meat');
   });
 
+  testWidgets('regression: a falafel filling counts instead of meat in the Döner score', (tester) async {
+    final data = await _openSheet(tester, const AccountDto(id: 'u1', displayName: 'Robin'));
+    await _rate(tester, 'Soße', 4);
+    await _rate(tester, 'Fleisch', 1);
+    await _tapInSheet(tester, find.widgetWithText(ChoiceChip, 'Falafel'));
+    expect(find.byTooltip('Falafel zurücksetzen'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Falafel'), findsNothing);
+    await _rate(tester, 'Falafel', 5);
+    expect(find.text('Ausgezeichnet'), findsOneWidget);
+    await _tapInSheet(tester, find.text('Speichern'));
+    final review = data.reviews['p1']!.dto;
+    expect(review.rating, 4.5);
+    expect(review.ratings, {RatingItem.sauce: 4, RatingItem.fleisch: 1, RatingItem.falafel: 5});
+    expect(review.toJson()['filling'], 'falafel');
+  });
+
+  testWidgets('a recent check-in suggests the filling only for a new review', (tester) async {
+    const account = AccountDto(id: 'u1', displayName: 'Robin');
+    final data = await _openSheet(tester, account, foodType: 'halloumi');
+    expect(find.widgetWithText(FilterChip, 'Halloumi'), findsNothing);
+    await _rate(tester, 'Halloumi', 5);
+    await _tapInSheet(tester, find.text('Speichern'));
+    final review = data.reviews['p1']!.dto;
+    expect(review.rating, 5);
+    await _openSheet(tester, account, foodType: 'falafel', existing: ReviewDto.fromJson(review.toJson()));
+    expect(find.byTooltip('Halloumi zurücksetzen'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Falafel'), findsOneWidget);
+  });
+
   testWidgets('regression: pasta is missing from extra dishes', (tester) async {
     final data = await _openSheet(tester, const AccountDto(id: 'u1', displayName: 'Robin'));
     await _rate(tester, 'Soße', 3);
@@ -203,7 +239,7 @@ void main() {
     expect(find.text('Ayran'), findsNothing, reason: 'only once it is homemade');
 
     await _rate(tester, 'Soße', 4);
-    await tester.tap(find.text('Halloumi'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Halloumi'));
     await tester.pumpAndSettle();
     await _rate(tester, 'Halloumi', 5);
     await _rate(tester, 'Größe', 3);

@@ -103,7 +103,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           const SizedBox(height: 24),
                           step(Icons.map, 'Entdecken', 'Die Karte zeigt Döner-Läden rund um dich.'),
                           step(Icons.check_circle, 'Einchecken', 'Zeig deinen Kontakten, wo du gerade isst.'),
-                          step(Icons.restaurant, 'Bewerten', 'Soße, Fleisch, Salat, Brot – jeder bewertete Laden bringt dich eine Stufe weiter.'),
+                          step(Icons.restaurant, 'Bewerten', 'Soße, Füllung, Salat, Brot – jeder bewertete Laden bringt dich eine Stufe weiter.'),
                           step(Icons.group, 'Mit Kontakten', 'Sieh, wo deine Kontakte gerade essen.'),
                         ],
                       ),

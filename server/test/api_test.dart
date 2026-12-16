@@ -2071,6 +2071,26 @@ void main() {
     expect((await call('GET', '/places/place-announced')).$1, 200);
   });
 
+  test('regression: a falafel filling counts towards the ranking and can be changed back to an extra', () async {
+    final (token, _) = await signUp('filling@example.org', 'Sam');
+    await db.execute("INSERT INTO places (google_place_id, name, latitude, longitude, city) VALUES ('filling', 'Grill', 51, 9, 'Füllstadt')");
+    Future<dynamic> save(String filling, Map<String, double> ratings) async {
+      final (status, body) = await call('PUT', '/places/filling/review', body: {'filling': filling, 'ratings': ratings}, token: token);
+      expect(status, 200);
+      return body;
+    }
+
+    final saved = await save('falafel', {'sauce': 4, 'falafel': 5, 'fleisch': 1});
+    expect([saved['filling'], saved['score']], ['falafel', 4.5]);
+    final (_, ranking) = await call('GET', '/ranking?lat=51&lon=9', token: token);
+    expect(ranking['entries'][0]['average'], 4.5);
+    expect((await save('halloumi', {'halloumi': 3}))['score'], 3);
+    expect((await save('halloumi', {'halloumi': 5}))['score'], 5);
+    expect((await save('fleisch', {'halloumi': 5}))['score'], isNull);
+    final (invalid, _) = await call('PUT', '/places/filling/review', body: {'filling': 'pizza', 'sauceRating': 5}, token: token);
+    expect(invalid, 400);
+  });
+
   test('editing an older review keeps its overall rating', () async {
     final (ida, idaUser) = await signUp('ida@example.org', 'Ida');
     await db.execute(
@@ -2249,7 +2269,7 @@ void main() {
     await db.execute('UPDATE reviews SET meat = meats[1]');
     await db.execute('ALTER TABLE reviews DROP COLUMN meats');
     await db.execute("DELETE FROM schedules WHERE name = 'photo_metadata'");
-    await db.execute('ALTER TABLE reviews DROP COLUMN halal, DROP COLUMN meat_distribution');
+    await db.execute('ALTER TABLE reviews DROP COLUMN halal, DROP COLUMN meat_distribution, DROP COLUMN filling');
     await db.execute('DROP TABLE phone_codes');
     await db.execute('ALTER TABLE users DROP COLUMN phone_key');
     final activeViewVersion = migrations.indexWhere((steps) => steps.any((sql) => sql.startsWith('CREATE VIEW active_place_view'))) + 1;

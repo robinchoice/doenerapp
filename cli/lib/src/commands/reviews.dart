@@ -8,6 +8,7 @@ String _score(double? score) => score == null ? 'ohne Wertung' : decimal(score);
 String _line(ReviewDto review) =>
     [
       '${day(review.updatedAt)} ${review.placeName} – ${_score(review.headline(Diet.all))}',
+      if (review.filling != RatingItem.fleisch) 'Döner mit ${review.filling.label}',
       if (review.price case final price?) euros(price),
       if (review.meatDistribution case final distribution?) distribution.label,
       if (review.text case final text?) '„$text“',
@@ -43,6 +44,7 @@ final reviews = <String, Command>{
   'review': Command(
     help: [
       ('review --place <placeId> --rate <punkt>=<1–5> …', 'Laden bewerten, ändert nur die genannten Angaben'),
+      ('  [--filling fleisch|falafel|halloumi]', 'Füllung für die Gesamtnote / Filling for the overall score'),
       ('  [--price <euro>] [--text <text>]', 'Preis des Döners, Text'),
       ('  [--halal ja|nein|unklar]', 'Ob das Fleisch halal ist, soweit du weißt'),
       ('  [--ingredient <name>] …', 'Zutaten ersetzen, z. B. kaese oder feta / Replace ingredients, e.g. kaese or feta'),
@@ -52,6 +54,7 @@ final reviews = <String, Command>{
     options: (parser) => parser
       ..addOption('place')
       ..addMultiOption('rate', splitCommas: false)
+      ..addOption('filling', allowed: RatingItem.fillings.asNameMap().keys)
       ..addOption('price')
       ..addOption('text')
       ..addMultiOption('ingredient', allowed: [for (final i in Ingredient.values) i.name])
@@ -67,6 +70,7 @@ final reviews = <String, Command>{
       final previous = parseList(await ctx.api.get('/me/reviews'), ReviewDto.fromJson).where((r) => r.placeId == placeId).firstOrNull;
       final request = UpsertReviewRequest(
         ratings: {...?previous?.ratings, ...ratings},
+        filling: RatingItem.fillings.asNameMap()[ctx.args.option('filling')] ?? previous?.filling ?? RatingItem.fleisch,
         veganOptions: previous?.veganOptions,
         ayranHomemade: previous?.ayranHomemade,
         halal: switch (ctx.args.option('halal')) {

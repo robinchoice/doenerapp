@@ -489,6 +489,9 @@ final migrations = <List<String>>[
   [
     "ALTER TABLE reviews ADD COLUMN filling text NOT NULL DEFAULT 'fleisch' CHECK (filling IN ('fleisch', 'falafel', 'halloumi'))",
   ],
+  [
+    "CREATE INDEX update_deliveries_pending ON update_deliveries (created_at) WHERE status = 'pending'",
+  ],
 ];
 
 Future<void> migrate(Pool<void> db) async {

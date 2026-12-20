@@ -270,10 +270,12 @@ class _NewsEditorState extends State<NewsEditor> {
   UpdateDto get _preview => UpdateDto(id: _id ?? '', title: _draft.title, features: _draft.features);
 
   /// Saves the draft first, so every action works on what is shown.
-  Future<bool> _run(Future<void> Function(ApiClient api) action, String done) async {
+  Future<bool> _run(Future<void> Function(ApiClient api) action, String done, {bool publish = false}) async {
+    if (_busy) return false;
     final api = context.read<Session>().api;
     setState(() => _busy = true);
     try {
+      if (publish && (await _confirmPublish() != true || !mounted)) return false;
       final json = _id == null ? await api.post('/admin/updates', _draft.toJson()) : await api.put('/admin/updates/$_id', _draft.toJson());
       _id = UpdateDto.fromJson(json as Map<String, dynamic>).id;
       await action(api);
@@ -289,10 +291,10 @@ class _NewsEditorState extends State<NewsEditor> {
     return false;
   }
 
-  Future<void> _publish() async {
+  Future<bool?> _confirmPublish() {
     final mail = _byMail ? 'Geht per Mail an ${widget.subscribers} Adressen. ' : '';
     final app = _inApp ? 'Erscheint sofort als Karte auf Start. ' : '';
-    final ok = await showDialog<bool>(
+    return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(_byMail ? 'Neuigkeit senden?' : 'Neuigkeit veröffentlichen?'),
@@ -303,8 +305,14 @@ class _NewsEditorState extends State<NewsEditor> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    final published = await _run((api) => api.post('/admin/updates/$_id/publish'), _byMail ? 'Versand gestartet.' : 'Veröffentlicht.');
+  }
+
+  Future<void> _publish() async {
+    final published = await _run(
+      (api) => api.post('/admin/updates/$_id/publish'),
+      _byMail ? 'Versand gestartet.' : 'Veröffentlicht.',
+      publish: true,
+    );
     if (published && mounted) Navigator.of(context).pop();
   }
 
@@ -338,12 +346,14 @@ class _NewsEditorState extends State<NewsEditor> {
           padding: const EdgeInsets.all(16),
           children: [
             TextField(
+              enabled: !_busy,
               controller: _title,
               maxLength: 120,
               decoration: const InputDecoration(labelText: 'Titel'),
             ),
             const SizedBox(height: 8),
             TextField(
+              enabled: !_busy,
               controller: _features,
               minLines: 4,
               maxLines: 12,
@@ -357,20 +367,24 @@ class _NewsEditorState extends State<NewsEditor> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _inApp,
-              onChanged: (v) => setState(() => _inApp = v!),
+              onChanged: _busy ? null : (v) => setState(() => _inApp = v!),
               title: const Text('Als Karte in der App'),
               subtitle: const Text('Für alle auf Start, bis sie sie ausblenden.'),
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _byMail,
-              onChanged: (v) => setState(() => _byMail = v!),
+              onChanged: _busy ? null : (v) => setState(() => _byMail = v!),
               title: Text('Per Mail an ${widget.subscribers} Adressen'),
               subtitle: const Text('Nur wer „Neuigkeiten per Mail“ eingeschaltet hat.'),
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(onPressed: _showPreview, icon: const Icon(Icons.visibility_outlined), label: const Text('Vorschau')),
+              child: TextButton.icon(
+                onPressed: _busy ? null : _showPreview,
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('Vorschau'),
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(

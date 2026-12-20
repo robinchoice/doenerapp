@@ -2333,6 +2333,21 @@ void main() {
     expect(await awardPage.readAsString(), contains('Grill 1'));
   });
 
+  test('regression: the next pending news delivery uses an ordered index scan', () async {
+    final plan = await db.runTx((tx) async {
+      await tx.execute('SET LOCAL enable_seqscan = off');
+      await tx.execute('SET LOCAL enable_bitmapscan = off');
+      return tx.execute(
+        "EXPLAIN SELECT id FROM update_deliveries WHERE status = 'pending' "
+        "AND (attempted_at IS NULL OR attempted_at < now() - interval '1 minute') "
+        'ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED',
+      );
+    });
+    final steps = plan.map((row) => row.first).join('\n');
+    expect(steps, contains('Index Scan using update_deliveries_pending'));
+    expect(steps, isNot(contains('Sort')));
+  });
+
   test('news: admins publish a card and a mail for those who opted in', () async {
     final (admin, _) = await signUp('robin@doener.test', 'Robin');
     final (reader, _) = await signUp('leser@example.org', 'Leser');

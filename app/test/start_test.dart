@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:doener_app/src/core/app_data.dart';
 import 'package:doener_app/src/core/location.dart';
 import 'package:doener_app/src/core/session.dart';
 import 'package:doener_app/src/features/inbox/inbox.dart';
+import 'package:doener_app/src/features/news/news.dart';
 import 'package:doener_app/src/features/place/check_in_sheet.dart';
 import 'package:doener_app/src/features/ranking/ranking_screen.dart';
 import 'package:doener_app/src/features/settings/quiet_hours.dart';
@@ -31,6 +33,7 @@ const _unrated = PlaceDto(placeId: 'p2', name: 'Neuer Laden', latitude: 48.001, 
 const _meatOnly = PlaceDto(placeId: 'p3', name: 'Fleischerei Grill', latitude: 48.002, longitude: 7.85, veganOptions: false);
 
 class FakeServer {
+  final saveDraft = Completer<void>();
   final requests = <Uri>[];
   final settings = <Map<String, dynamic>>[];
 
@@ -41,6 +44,10 @@ class FakeServer {
     http.Response json(Object body) => http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     final now = DateTime.now().toUtc();
     final path = request.url.path.replaceFirst('/api/v1', '');
+    if (path == '/admin/updates') {
+      await saveDraft.future;
+      return json(const UpdateDto(id: 'n1', title: 'Neu', features: ['Karte']).toJson());
+    }
     if (path.endsWith('/visits')) {
       final body = CreateVisitRequest.fromJson(jsonDecode(request.body) as Map<String, dynamic>);
       return json(VisitDto(
@@ -236,6 +243,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Neuigkeiten in der App'), findsNothing);
     expect(server.calls('/updates/n1/dismiss'), hasLength(1));
+  });
+
+  testWidgets('regression: saving news blocks edits and overlapping actions until the response', (tester) async {
+    final server = await _pump(tester, const NewsEditor(subscribers: 2));
+    final fields = find.byType(TextField);
+    final channels = find.byType(CheckboxListTile);
+    await tester.enterText(fields.first, 'Neu');
+    await tester.enterText(fields.last, 'Karte');
+    await tester.tap(find.text('Speichern'));
+    await tester.tap(find.text('Testmail an mich'));
+    await tester.pump();
+
+    expect(server.calls('/admin/updates'), hasLength(1));
+    expect(tester.widgetList<TextField>(fields).map((field) => field.enabled), [false, false]);
+    expect(tester.widgetList<CheckboxListTile>(channels).map((tile) => tile.onChanged), [null, null]);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+
+    server.saveDraft.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Entwurf gespeichert.'), findsOneWidget);
+    expect(tester.widgetList<TextField>(fields).map((field) => field.enabled), [true, true]);
+    expect(tester.widgetList<CheckboxListTile>(channels).map((tile) => tile.onChanged), everyElement(isNotNull));
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
   });
 
   testWidgets('the bell shows what is new, marks it seen and offers less of it', (tester) async {

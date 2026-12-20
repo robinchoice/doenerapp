@@ -742,7 +742,9 @@ class ReviewDto {
 /// are derived on the server.
 class UpsertReviewRequest {
   final Map<RatingItem, double> ratings;
-  final RatingItem filling;
+
+  /// Null from builds without fillings: the review keeps the one it has.
+  final RatingItem? filling;
   final bool? veganOptions;
   final bool? ayranHomemade;
 
@@ -767,7 +769,7 @@ class UpsertReviewRequest {
 
   const UpsertReviewRequest({
     this.ratings = const {},
-    this.filling = RatingItem.fleisch,
+    this.filling,
     this.veganOptions,
     this.ayranHomemade,
     this.halal,
@@ -784,7 +786,7 @@ class UpsertReviewRequest {
 
   factory UpsertReviewRequest.fromJson(Json j) => UpsertReviewRequest(
         ratings: _ratingsFromJson(j),
-        filling: _enumOrNull(RatingItem.fillings, j['filling']) ?? RatingItem.fleisch,
+        filling: _enumOrNull(RatingItem.fillings, j['filling']),
         veganOptions: j['veganOptions'] as bool?,
         ayranHomemade: j['ayranHomemade'] as bool?,
         halal: j['halal'] as bool?,
@@ -801,7 +803,7 @@ class UpsertReviewRequest {
 
   Json toJson() => {
         ..._ratingsToJson(ratings),
-        'filling': filling.name,
+        'filling': filling?.name,
         'veganOptions': veganOptions,
         'ayranHomemade': ayranHomemade,
         'halal': halal,
@@ -957,6 +959,7 @@ class FeedItem {
   /// The review's Döner score, the only one reviews from before the single items have.
   final double? rating;
   final Map<RatingItem, double> ratings;
+  final RatingItem filling;
   final String? text;
   final String? foodType;
 
@@ -980,6 +983,7 @@ class FeedItem {
     required this.fromFriend,
     this.rating,
     this.ratings = const {},
+    this.filling = RatingItem.fleisch,
     this.text,
     this.foodType,
     this.photoId,
@@ -992,7 +996,7 @@ class FeedItem {
   });
 
   /// See [ReviewDto.headline].
-  double? headline(Diet diet) => diet == Diet.all && rating != null ? rating! : diet.headline(ratings);
+  double? headline(Diet diet) => diet == Diet.all && rating != null ? rating! : diet.headline(ratings, filling: filling);
 
   factory FeedItem.fromJson(Json j) => FeedItem(
         id: j['id'] as String,
@@ -1003,6 +1007,7 @@ class FeedItem {
         fromFriend: j['fromFriend'] as bool,
         rating: _scoreFromJson(j),
         ratings: _ratingsFromJson(j),
+        filling: RatingItem.fillings.asNameMap()[j['filling']] ?? RatingItem.fleisch,
         text: j['text'] as String?,
         foodType: j['foodType'] as String?,
         photoId: j['photoId'] as String?,
@@ -1024,6 +1029,7 @@ class FeedItem {
         'rating': rating?.round(),
         'score': rating,
         ..._ratingsToJson(ratings),
+        'filling': filling.name,
         'text': text,
         'foodType': foodType,
         'photoId': photoId,

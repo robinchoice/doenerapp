@@ -2091,6 +2091,16 @@ void main() {
     expect(invalid, 400);
   });
 
+  test('regression: editing a falafel review from a build without fillings keeps the falafel', () async {
+    final (token, _) = await signUp('oldbuild@example.org', 'Ole');
+    await db.execute("INSERT INTO places (google_place_id, name, latitude, longitude, city) VALUES ('oldbuild', 'Grill', 51, 9, 'Altstadt')");
+    final ratings = {'sauce': 5, 'falafel': 5, 'brot': 3};
+    await call('PUT', '/places/oldbuild/review', body: {'filling': 'falafel', 'ratings': ratings}, token: token);
+    final (status, edited) = await call('PUT', '/places/oldbuild/review', body: {'ratings': ratings, 'price': 750}, token: token);
+    expect(status, 200);
+    expect([edited['filling'], edited['score']], ['falafel', 4.5]);
+  });
+
   test('editing an older review keeps its overall rating', () async {
     final (ida, idaUser) = await signUp('ida@example.org', 'Ida');
     await db.execute(

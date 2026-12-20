@@ -278,14 +278,15 @@ class AppData extends ChangeNotifier {
     final user = session.user!;
     final now = DateTime.now().toUtc();
     final previous = reviews[place.placeId]?.dto;
+    final filling = request.filling ?? previous?.filling ?? RatingItem.fleisch;
     final review = ReviewDto(
       id: previous?.id ?? const Uuid().v4(),
       userId: user.id,
       userName: user.displayName,
       placeId: place.placeId,
       placeName: place.name,
-      filling: request.filling,
-      rating: ReviewDto.doenerScore(request.ratings, request.filling, previous),
+      filling: filling,
+      rating: ReviewDto.doenerScore(request.ratings, filling, previous),
       ratings: request.ratings,
       veganOptions: request.veganOptions,
       ayranHomemade: request.ayranHomemade,

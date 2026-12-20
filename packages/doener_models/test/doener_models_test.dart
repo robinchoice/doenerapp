@@ -215,6 +215,20 @@ void main() {
       expect(review.headline(Diet.all), 3, reason: 'no Döner score with falafel, so the average of the dishes');
     });
 
+    test('regression: a falafel Döner without a score shows no meat-based Döner score in the feed', () {
+      final item = FeedItem.fromJson(FeedItem(
+        id: 'r',
+        type: FeedItemType.review,
+        user: const UserDto(id: 'u', displayName: 'Robin'),
+        place: const PlaceDto(placeId: 'p', name: 'Laden', latitude: 48, longitude: 7.8),
+        timestamp: DateTime.utc(2026),
+        fromFriend: true,
+        ratings: const {RatingItem.fleisch: 1, RatingItem.pizza: 5},
+        filling: RatingItem.falafel,
+      ).toJson());
+      expect(item.headline(Diet.all), 3, reason: 'no Döner score with falafel, so the average of the dishes');
+    });
+
     test('regression: an unknown filling from a newer server does not break parsing', () {
       final json = ReviewDto(
         id: 'r',

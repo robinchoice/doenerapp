@@ -69,14 +69,14 @@ void mountSocial(Router router, Deps deps) {
       '$friendIdsCte SELECT * FROM ('
       '  SELECT \'visit\' AS type, v.id, v.user_id, v.place_id, v.visited_at AS ts, NULL::text AS text,'
       '         NULL::real AS rating, NULL::real AS sauce_rating, NULL::real AS fleisch_rating, NULL::real AS brot_rating,'
-      '         NULL::jsonb AS items, NULL::uuid AS photo_id, 0 AS visit_count,'
+      "         'fleisch'::text AS filling, NULL::jsonb AS items, NULL::uuid AS photo_id, 0 AS visit_count,"
       '         v.food_type, true AS from_friend, ${reactionCounts('visit_id', 'v.id')}, ${myReaction('visit_id', 'v.id')},'
       '         ${reactorsOf('visit_id', 'v.id')}, ${_commentCount('visit_id', 'v.id')} AS comment_count'
       '  FROM visits v JOIN places p ON p.id = v.place_id WHERE v.user_id IN (SELECT id FROM friends)'
       "    AND p.business_status IS DISTINCT FROM 'FUTURE_OPENING'"
       '  UNION ALL'
       '  SELECT \'review\', r.id, r.user_id, r.place_id, r.updated_at, r.text,'
-      '         r.rating, r.sauce_rating, r.fleisch_rating, r.brot_rating, $reviewItemsJson, $reviewPhotoId, $reviewVisitCount, NULL,'
+      '         r.rating, r.sauce_rating, r.fleisch_rating, r.brot_rating, r.filling, $reviewItemsJson, $reviewPhotoId, $reviewVisitCount, NULL,'
       '         r.user_id IN (SELECT id FROM friends), ${reactionCounts('review_id', 'r.id')}, ${myReaction('review_id', 'r.id')},'
       '         ${reactorsOf('review_id', 'r.id')}, ${_commentCount('review_id', 'r.id')}'
       '  FROM reviews r JOIN places p ON p.id = r.place_id WHERE (r.user_id IN (SELECT id FROM friends)'
@@ -113,6 +113,7 @@ void mountSocial(Router router, Deps deps) {
             fromFriend: r['from_friend'] as bool,
             rating: r['rating'] as double?,
             ratings: ratingsFromRow(r),
+            filling: RatingItem.fillings.byName(r['filling'] as String),
             text: r['text'] as String?,
             foodType: r['food_type'] as String?,
             photoId: r['photo_id'] as String?,

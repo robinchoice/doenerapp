@@ -376,6 +376,12 @@ void mountPlaces(Router router, Deps deps) {
 
     final items = {for (final e in ratings.entries) if (!RatingItem.classicItems.contains(e.key)) e.key.name: e.value};
     final saved = await deps.db.runTx((tx) async {
+      final stored = await queryOne(
+        tx,
+        'SELECT filling FROM reviews WHERE user_id = @user:uuid AND place_id = @place:uuid',
+        {'user': user.id, 'place': place['id']},
+      );
+      final filling = body.filling ?? RatingItem.fillings.byName(stored?['filling'] as String? ?? RatingItem.fleisch.name);
       final row = await queryOne(
         tx,
         'INSERT INTO reviews (user_id, place_id, rating, vegetarian_rating, vegan_rating, sauce_rating, fleisch_rating, '
@@ -396,8 +402,8 @@ void mountPlaces(Router router, Deps deps) {
         {
           'user': user.id,
           'place': place['id'],
-          'filling': body.filling.name,
-          'rating': Diet.all.score(ratings, filling: body.filling)?.halfStep,
+          'filling': filling.name,
+          'rating': Diet.all.score(ratings, filling: filling)?.halfStep,
           'vegetarian': Diet.vegetarian.score(ratings)?.halfStep,
           // Whoever found nothing vegan rated no vegan food, a falafel included.
           'vegan': veganOptions == false ? null : Diet.vegan.score(ratings)?.halfStep,

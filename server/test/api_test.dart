@@ -88,6 +88,7 @@ void main() {
   }
 
   late Handler handler;
+  late Config closedConfig;
   late Handler closedHandler;
   late Handler phoneHandler;
   final sms = CapturingSms();
@@ -186,7 +187,7 @@ void main() {
 
     deps = Deps(db: db, config: config, mailer: mailer, httpClient: google, pusher: pusher);
     handler = buildHandler(deps);
-    final closed = Config(
+    closedConfig = Config(
       database: config.database,
       publicUrl: config.publicUrl,
       webDir: config.webDir,
@@ -195,7 +196,7 @@ void main() {
       reviewEmail: 'review@example.org',
       reviewCode: '424242',
     );
-    closedHandler = buildHandler(Deps(db: db, config: closed, mailer: mailer, httpClient: google));
+    closedHandler = buildHandler(Deps(db: db, config: closedConfig, mailer: mailer, httpClient: google));
     final withPhones = Config(
       database: config.database,
       publicUrl: config.publicUrl,
@@ -385,6 +386,25 @@ void main() {
       expect((await call('POST', '/auth/login', body: {'email': 'review@example.org'}, closed: true)).$1, 204);
       expect((await verify('424242')).$2['isNewUser'], isFalse);
       expect(mailer.sent.length, mails);
+    });
+
+    test('regression: new requests and different IPs do not reset the store review code limit', () async {
+      await db.execute("DELETE FROM rate_limits WHERE key = 'review-code-checks'");
+      Future<int> requestCode() async =>
+          (await call('POST', '/auth/login', body: {'email': 'review@example.org'}, closed: true)).$1;
+      Future<int> verify(String code) async =>
+          (await call('POST', '/auth/verify', body: {'email': ' Review@example.org ', 'code': code}, closed: true)).$1;
+
+      expect(await requestCode(), 204);
+      expect(await verify(closedConfig.reviewCode!), 200);
+      expect(await requestCode(), 204);
+      expect(await Future.wait(List.generate(6, (_) => verify('wrong'))), unorderedEquals([401, 401, 401, 401, 429, 429]));
+
+      expect(await requestCode(), 204);
+      expect(await verify(closedConfig.reviewCode!), 429);
+      expect((await call('POST', '/auth/verify', body: {'email': 'other@example.org', 'code': 'wrong'}, closed: true)).$1, 401);
+      await db.execute("UPDATE rate_limits SET reset_at = now() WHERE key = 'review-code-checks'");
+      expect(await verify(closedConfig.reviewCode!), 200);
     });
 
     test('login requests are rate limited', () async {

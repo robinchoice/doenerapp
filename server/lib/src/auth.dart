@@ -15,6 +15,7 @@ const loginRequestTtl = Duration(minutes: 15);
 const sessionTtl = Duration(days: 365);
 const maxLoginRequestsPerHour = 5;
 const maxCodeAttempts = 5;
+const maxReviewCodeChecksPerHour = 5;
 
 /// Per IP and 15 minutes, on top of the attempts per login request: links
 /// carry a long token, codes only 6 digits.
@@ -367,6 +368,10 @@ Future<(String, String?)> _consumeLoginRequest(Deps deps, VerifyRequest body) as
   final email = body.email == null ? null : Validation.normalizeEmail(body.email!);
   final code = body.code?.trim();
   if (email == null || code == null) throw const ApiException.badRequest('E-Mail und Code oder Token erforderlich');
+  if (email == deps.config.reviewEmail &&
+      !await rateLimit(deps, 'review-code-checks', maxReviewCodeChecksPerHour, const Duration(hours: 1))) {
+    throw tooManyRequests;
+  }
 
   const invalid = ApiException.unauthorized('Code ungültig oder abgelaufen.');
   // Every check counts before the comparison, so parallel guesses can't share one attempt.

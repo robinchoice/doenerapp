@@ -337,7 +337,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.feedback_outlined),
             title: const Text('Feedback geben'),
-            subtitle: const Text('Fehler gefunden oder Idee für die App? Wir sind in der Testphase.'),
+            subtitle: const Text('Fehler gefunden oder Idee für die App?'),
             onTap: () => showAppSheet(context, (_) => const FeedbackSheet()),
           ),
           header('Backend-URL'),

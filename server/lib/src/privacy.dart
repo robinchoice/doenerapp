@@ -41,7 +41,7 @@ const _privacyHtml = '''<!DOCTYPE html>
 </head>
 <body><main>
 <h1>Datenschutz</h1>
-<p>Diese Erklärung gilt für Lieblingsdöner auf iOS und Android und für die Web-Version unter dieser Adresse. Stand: November 2026.</p>
+<p>Diese Erklärung gilt für Lieblingsdöner auf iOS und Android und für die Web-Version unter dieser Adresse. Stand: Dezember 2026.</p>
 
 <h2>1. Verantwortlich</h2>
 <p>Robin Wahl<br>Pleasance<br>Bugginger Straße 37<br>79114 Freiburg<br>E-Mail: <a href="mailto:hello@pleasance.org">hello@pleasance.org</a></p>
@@ -68,8 +68,8 @@ const _privacyHtml = '''<!DOCTYPE html>
 <h2>8. Feedback</h2>
 <p>Über den Käfer-Knopf oder die Einstellungen kannst du Feedback schicken, auf Wunsch mit einem Screenshot des aktuellen Bildschirms. Der Server speichert die Nachricht mit Screenshot, App-Version und Plattform und schickt sie mir per E-Mail über Proton. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der Verbesserung der App).</p>
 
-<h2>9. Testanfrage</h2>
-<p>Auf der Startseite kannst du dich für den Test der iOS- oder Android-App melden. Dafür speichert der Server deine E-Mail-Adresse und die gewählte Plattform und schickt sie mir per E-Mail über Proton. Für das iPhone trage ich die Adresse bei Apple (TestFlight) für den Test ein, damit du die Einladung bekommst; dort gilt die Datenschutzerklärung von Apple. Die Android-App lädst du über den Link auf der Startseite direkt bei GitHub herunter; GitHub sieht dabei wie jede Website deine IP-Adresse, es gilt die Datenschutzerklärung von GitHub. Der Server löscht die Anfrage nach 90 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (deine Anfrage).</p>
+<h2>9. Frühere Testanfragen</h2>
+<p>Die Registrierung ist offen. Für frühere Testanfragen hat der Server deine E-Mail-Adresse und die gewählte Plattform gespeichert und per E-Mail über Proton an mich geschickt. Bei Einladungen über TestFlight ging deine Adresse auch an Apple. Der Server löscht die Anfrage nach 90 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (deine Anfrage).</p>
 
 <h2>10. Fehlerberichte (GlitchTip)</h2>
 <p>Stürzt die App ab oder tritt ein Fehler auf, geht ein Fehlerbericht an GlitchTip. GlitchTip läuft auf meinem eigenen Server bei Hetzner in Deutschland. Der Bericht enthält die Fehlermeldung, die betroffene Stelle im Code sowie Gerätetyp und Systemversion, aber keine Angaben zu deiner Person. GlitchTip löscht die Berichte nach 90 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer fehlerfreien App).</p>

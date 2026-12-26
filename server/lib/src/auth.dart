@@ -35,10 +35,9 @@ String randomCode() => _random.nextInt(1000000).toString().padLeft(6, '0');
 
 /// Shipped clients show `error` as is, and the app has no language switch, so
 /// the message carries both languages.
-/// The app offers the tester request on the landing page for it.
 const signupClosed = ApiException.forbidden(
-  'Die Registrierung ist noch geschlossen, für diese Adresse gibt es noch kein Konto. Bewirb dich zum Testen.\n'
-  'Sign-up is still closed, there is no account for this address yet. Apply as a tester.',
+  'Die Registrierung ist noch geschlossen, für diese Adresse gibt es noch kein Konto.\n'
+  'Sign-up is still closed, there is no account for this address yet.',
 );
 
 const accountColumns =
@@ -286,6 +285,7 @@ Future<InviteResult> inviteTester(Deps deps, String email, AuthUser admin, {Stri
 /// Invited [android] users get the APK instead of `APP_DOWNLOAD_URL`.
 Future<void> _mailLoginCode(Deps deps, String email,
     {String? invitedBy, String? inviteCode, bool testFlight = false, bool android = false}) async {
+  await deps.db.execute("DELETE FROM tester_requests WHERE created_at < now() - interval '90 days'");
   await deps.db.execute("DELETE FROM login_requests WHERE created_at < now() - interval '1 day'");
   await deps.db.execute('DELETE FROM sessions WHERE expires_at < now()');
 

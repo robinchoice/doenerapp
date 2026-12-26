@@ -12,7 +12,6 @@ import 'package:doener_server/src/auth.dart' show hashToken, maxCodeAttempts;
 import 'package:doener_server/src/deps.dart' show queryOne;
 import 'package:doener_server/src/db.dart' show migrations;
 import 'package:doener_server/src/google_places.dart' show maxTileSearchesPerDay;
-import 'package:doener_server/src/landing.dart' show maxTesterRequestsPerHour, maxTesterRequestsPerIp;
 import 'package:doener_server/src/places.dart' show median;
 import 'package:doener_server/src/prefetch.dart' show PrefetchArea;
 import 'package:doener_server/src/ranking.dart' show usualPrice;
@@ -262,6 +261,23 @@ void main() {
   });
 
   group('auth', () {
+    for (final (platform, build) in [('ios', '96'), ('android', '88')]) {
+      test('store app on $platform can create an account with just an email code', () async {
+        final email = 'store-$platform@example.org';
+        Future<Response> post(String path, Map<String, String> body) async => handler(Request(
+          'POST',
+          Uri.parse('http://localhost/api/v1/auth/$path'),
+          body: jsonEncode(body),
+          headers: {'content-type': 'application/json', 'x-app-platform': platform, 'x-app-build': build},
+        ));
+        expect((await post('login', {'email': email})).statusCode, 204);
+        expect(mailer.sent.last.to, email);
+        final response = await post('verify', {'email': email, 'code': lastCode()});
+        expect(response.statusCode, 200);
+        expect(jsonDecode(await response.readAsString())['isNewUser'], isTrue);
+      });
+    }
+
     test('magic link code flow', () async {
       expect((await call('POST', '/auth/login', body: {'email': 'kaputt'})).$1, 400);
       expect((await call('POST', '/auth/login', body: {'email': ' Anna@Example.org '})).$1, 204);
@@ -1564,10 +1580,20 @@ void main() {
     });
   });
 
-  test('landing page in both languages', () async {
-    Future<String> page(String path) async => (await handler(Request('GET', Uri.parse('http://localhost$path')))).readAsString();
-    expect(await page('/'), contains('Der beste Döner'));
-    expect(await page('/en'), contains('The best döner'));
+  test('regression: public registration still leads to a tester application', () async {
+    for (final path in ['/', '/en', '/index.md', '/index.md?lang=en']) {
+      final response = await handler(Request('GET', Uri.parse('http://localhost$path')));
+      final page = await response.readAsString();
+      expect(page, contains('apps.apple.com/de/app/lieblingsd%C3%B6ner/id6792510350'), reason: path);
+      expect(page, contains('play.google.com/store/apps/details?id=com.robinchoice.doener'));
+      expect(page, contains(path.contains('.md') ? 'https://doener.test/app)' : 'href="/app"'));
+      expect(page, isNot(contains('tester-requests')));
+      expect(page, isNot(contains('TestFlight')));
+    }
+    final before = mailer.sent.length;
+    expect((await call('POST', '/tester-requests', body: {'email': 'retired@example.org', 'platform': 'ios'})).$1, 404);
+    expect(mailer.sent.length, before);
+    expect(await db.execute("SELECT 1 FROM tester_requests WHERE email = 'retired@example.org'"), isEmpty);
   });
 
   test('Android gets the latest APK', () async {
@@ -1575,29 +1601,6 @@ void main() {
     expect((download.statusCode, download.headers['location']),
         (302, 'https://github.com/robinchoice/doenerapp/releases/download/android-latest/doener.apk'));
     expect((await call('GET', '/android')).$2, {'build': 42, 'url': 'https://doener.test/android'});
-  });
-
-  test('regression: tester request limit isolates IPs and counts duplicates', () async {
-    for (var i = 0; i < maxTesterRequestsPerIp; i++) {
-      expect((await call('POST', '/tester-requests',
-          body: {'email': 'limit@example.org', 'platform': 'android'}, ip: 'limit-ip')).$1, 204);
-    }
-    expect((await call('POST', '/tester-requests',
-        body: {'email': 'limit@example.org', 'platform': 'android'}, ip: 'limit-ip')).$1, 429);
-    expect((await call('POST', '/tester-requests',
-        body: {'email': 'other@example.org', 'platform': 'android'}, ip: 'other-ip')).$1, 204);
-  });
-
-  test('regression: new tester requests stay capped across IPs, so many addresses can not flood the mailbox', () async {
-    final sent = mailer.sent.length;
-    await db.execute('INSERT INTO tester_requests (email, platform) '
-        "SELECT 'flood' || n || '@example.org', 'ios' FROM generate_series(1, $maxTesterRequestsPerHour) n");
-    addTearDown(() => db.execute("DELETE FROM tester_requests WHERE email LIKE 'flood%@example.org'"));
-    expect((await call('POST', '/tester-requests', body: {'email': 'spaeter@example.org', 'platform': 'ios'})).$1, 429);
-    expect(mailer.sent.length, sent);
-    await db.execute("DELETE FROM tester_requests WHERE email LIKE 'flood%@example.org'");
-    expect((await call('POST', '/tester-requests', body: {'email': 'spaeter@example.org', 'platform': 'ios'})).$1, 204);
-    await db.execute("DELETE FROM tester_requests WHERE email = 'spaeter@example.org'");
   });
 
   test('comments stay with posts and only the author and contacts can read or write', () async {
@@ -1662,20 +1665,12 @@ void main() {
     expect(await queryOne(db, 'SELECT 1 FROM post_comments WHERE id = @id:uuid', {'id': limited['id']}), isNull);
   });
 
-  test('tester requests mail Robin once per address and platform', () async {
-    expect((await call('POST', '/tester-requests', body: {'email': 'no-mail', 'platform': 'ios'})).$1, 400);
-    expect((await call('POST', '/tester-requests', body: {'email': 'tim@example.org', 'platform': 'windows'})).$1, 400);
-
-    final before = mailer.sent.length;
-    expect((await call('POST', '/tester-requests', body: {'email': ' Tim@Example.org', 'platform': 'android'})).$1, 204);
-    final mail = mailer.sent.last;
-    expect(mail.to, 'robin@doener.test');
-    expect(mail.subject, 'Testanfrage Android: tim@example.org');
-    expect(mail.replyTo, 'tim@example.org');
-
-    expect((await call('POST', '/tester-requests', body: {'email': 'tim@example.org', 'platform': 'android'})).$1, 204);
-    expect((await call('POST', '/tester-requests', body: {'email': 'tim@example.org', 'platform': 'ios'})).$1, 204);
-    expect(mailer.sent.length, before + 2, reason: 'the repeated Android request sends no second mail');
+  test('regression: old applications outlive the 90-day limit after the form is retired', () async {
+    await db.execute("INSERT INTO tester_requests (email, platform, created_at) VALUES "
+        "('expired@example.org', 'ios', now() - interval '91 days'), ('recent@example.org', 'ios', now())");
+    await signUp('direct@example.org', 'Direct');
+    final rows = await db.execute("SELECT email FROM tester_requests WHERE email IN ('expired@example.org', 'recent@example.org')");
+    expect(rows.single.single, 'recent@example.org');
   });
 
   group('closed sign-up', () {
@@ -1694,10 +1689,8 @@ void main() {
     });
 
     test('tester requests from before the closing still sign up', () async {
-      await call('POST', '/tester-requests', body: {'email': 'frueh@example.org', 'platform': 'ios'});
-      await call('POST', '/tester-requests', body: {'email': 'spaet@example.org', 'platform': 'ios'});
-      await db.execute("UPDATE tester_requests SET created_at = '2026-10-15 13:00+00' WHERE email = 'frueh@example.org'");
-      await db.execute("UPDATE tester_requests SET created_at = '2026-10-15 15:00+00' WHERE email = 'spaet@example.org'");
+      await db.execute("INSERT INTO tester_requests (email, platform, created_at) VALUES "
+          "('frueh@example.org', 'ios', '2026-10-15 13:00+00'), ('spaet@example.org', 'ios', '2026-10-15 15:00+00')");
       expect((await login('frueh@example.org')).$1, 204);
       expect((await verify('frueh@example.org')).$2['isNewUser'], isTrue);
       expect((await login('spaet@example.org')).$1, 403);
@@ -1735,12 +1728,6 @@ void main() {
       final before = mailer.sent.length;
       expect((await login('freund@example.org', inviteCode: code)).$1, 403);
       expect(mailer.sent.length, before);
-
-      // The way in is the tester request, which remembers whose link it was.
-      expect((await call('POST', '/tester-requests', body: {'email': 'freund@example.org', 'platform': 'ios', 'inviteCode': code})).$1,
-          204);
-      await db.execute("UPDATE tester_requests SET created_at = '2026-10-16 10:00+00' WHERE email = 'freund@example.org'");
-      expect((await login('freund@example.org')).$1, 403, reason: 'a request after the closing opens nothing by itself');
     });
 
     test('admins invite testers, everyone else may not', () async {
@@ -1770,9 +1757,9 @@ void main() {
     test('admins see tester requests with the inviter and let them in or turn them down', () async {
       final (robin, _) = await signUp('robin@doener.test', 'Robin');
       final (gast, _) = await signUp('gast2@example.org', 'Gastgeber');
-      final code = (await call('GET', '/me/invite', token: gast)).$2['code'] as String;
-      await call('POST', '/tester-requests', body: {'email': 'neu@example.org', 'platform': 'android', 'inviteCode': code});
-      await call('POST', '/tester-requests', body: {'email': 'nein@example.org', 'platform': 'ios'});
+      await db.execute("INSERT INTO tester_requests (email, platform, invited_by) VALUES "
+          "('neu@example.org', 'android', (SELECT id FROM users WHERE email = 'gast2@example.org')), "
+          "('nein@example.org', 'ios', NULL)");
 
       expect((await call('GET', '/tester-requests', token: gast)).$1, 403);
       final (_, list) = await call('GET', '/tester-requests', token: robin);
@@ -1859,6 +1846,8 @@ void main() {
       expect(html, isNot(contains('<i>Nora')));
       expect(html, contains('<meta property="og:image" content="https://doener.test/icons/Icon-512.png">'));
       expect(html, contains('href="/app?invite=$code"'));
+      expect(html, contains('registrieren'));
+      expect(html, isNot(contains('#test')));
 
       final (missing, notFound) = await page('/i/%3Cscript%3E');
       expect(missing, 404);
@@ -1875,6 +1864,8 @@ void main() {
       expect(status, 200);
       expect(html, contains('Kebap Haus'));
       expect(html, contains('href="/app?review=place-kebap"'));
+      expect(html, contains('registrieren'));
+      expect(html, isNot(contains('#test')));
       expect(html, contains('Ortsdaten: Google Maps'));
 
       final (posterStatus, poster) = await page('/aushang/place-kebap');

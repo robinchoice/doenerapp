@@ -526,9 +526,7 @@ Future<UserDto?> _inviter(Deps deps, String code) async {
 }
 
 /// `/i/<code>` — what a shared invite link shows without the app: a page with
-/// a chat preview (Open Graph). Logged-in browsers go on to the web app and
-/// make friends there; everyone else may only apply as a tester, a friend's
-/// link opens no account (the request remembers whose link it was).
+/// a chat preview (Open Graph). The web app keeps the invitation through sign-up.
 Future<Response> invitePage(Deps deps, Request request, String code) async {
   // All attributes below are double-quoted; slashes stay readable for link previews.
   const escape = HtmlEscape(HtmlEscapeMode.attribute);
@@ -541,10 +539,9 @@ Future<Response> invitePage(Deps deps, Request request, String code) async {
       : '${escape.convert(inviter.displayName)} lädt dich zu Lieblingsdöner ein';
   final content = inviter == null
       ? '<p>Der Link wurde zurückgesetzt oder ist falsch.</p><a class="button" href="/">Zu Lieblingsdöner</a>'
-      : '<p>Sieh, wo deine Kontakte gerade Döner essen – und iss mit. Die App ist noch im Test: '
-          'Bewirb dich, dann schalten wir dich frei.</p>'
-          '<a class="button" href="/?von=$code#test">Zum Testen bewerben</a>'
-          '<a class="button secondary" href="/app?invite=$code">Ich habe schon ein Konto</a>';
+      : '<p>Sieh, wo deine Kontakte gerade Döner essen – und iss mit.</p>'
+          '<a class="button" href="/app?invite=$code">Einladung öffnen</a>'
+          '<p>Du kannst dich direkt mit deiner E-Mail-Adresse registrieren oder anmelden.</p>';
 
   return Response(
     inviter == null ? 404 : 200,
@@ -566,7 +563,6 @@ ${inviter == null ? '' : '<meta property="og:url" content="$base/i/$code">'}
   img { border-radius: 50%; }
   h1 { font-size: 1.5rem; }
   .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #17171A; text-decoration: none; font-weight: 600; }
-  .button.secondary { background: none; color: #876008; border: 2px solid currentColor; }
 </style>
 </head>
 <body><main><img src="/icons/Icon-192.png" alt="" width="96" height="96"><h1>$title</h1>$content</main></body>

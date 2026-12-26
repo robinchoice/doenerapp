@@ -8,7 +8,7 @@ if (process.argv.length > 3 || (placeId !== undefined && !/^[A-Za-z0-9_-]{1,300}
 }
 const root = new URL('../', import.meta.url);
 const out = new URL('docs/mangal/', root);
-const target = `https://doener-api.pleasance.org/${placeId ? `b/${placeId}` : '#test'}`;
+const target = `https://doener-api.pleasance.org/${placeId ? `b/${placeId}` : ''}`;
 const qr = execFileSync('dart', ['--packages=server/.dart_tool/package_config.json', 'tool/mangal_qr.dart', target], { cwd: root, encoding: 'utf8' });
 const font = readFileSync(new URL('app/assets/fonts/BricolageGrotesque.ttf', root)).toString('base64');
 const icon = readFileSync(new URL('app/assets/icon.png', root)).toString('base64');
@@ -17,16 +17,16 @@ const copy = {
     flyer: 'Wartest eh?', poster: 'Wie war dein<br>Mangal-Döner?',
     intro: 'Dein erster Mangal-Döner.<br>Deine ehrliche Meinung.',
     detail: 'Soße, Fleisch, Salat und Brot benoten.<br>Für das Döner-Ranking von Freiburg.',
-    cta: placeId ? 'Erst essen. Dann bewerten.' : 'Scannen &amp; mittesten',
-    access: placeId ? 'Kostenlos im Browser. Ohne App-Download.<br>Mit E-Mail anmelden und loslegen.' : 'Die Registrierung ist noch geschlossen.<br>Jetzt als Tester bewerben.',
+    cta: placeId ? 'Erst essen. Dann bewerten.' : 'Scannen &amp; registrieren',
+    access: placeId ? 'Kostenlos im Browser. Ohne App-Download.<br>Mit E-Mail anmelden und loslegen.' : 'Kostenlos im App Store, bei Google Play<br>oder direkt im Browser.',
     footer: 'Eine unabhängige Aktion von Lieblingsdöner.',
   },
   en: {
     flyer: 'Still waiting?', poster: 'How was your<br>Mangal döner?',
     intro: 'Your first Mangal döner.<br>Your honest opinion.',
     detail: 'Rate the sauce, meat, salad and bread.<br>Help build Freiburg’s döner ranking.',
-    cta: placeId ? 'Eat first. Then rate it.' : 'Scan &amp; join the test',
-    access: placeId ? 'Free in your browser. No app download.<br>Sign in by email to get started.' : 'Registration is still closed.<br>Apply to become a tester.',
+    cta: placeId ? 'Eat first. Then rate it.' : 'Scan &amp; sign up',
+    access: placeId ? 'Free in your browser. No app download.<br>Sign in by email to get started.' : 'Free on the App Store, on Google Play<br>or in your browser.',
     footer: 'An independent initiative by Lieblingsdöner.',
   },
 };
@@ -83,4 +83,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`QR target: ${target}${placeId ? '' : ' (tester application; regenerate with placeId before printing for opening day)'}`);
+console.log(`QR target: ${target}${placeId ? '' : ' (store links and web sign-up)'}`);

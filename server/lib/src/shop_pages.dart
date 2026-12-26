@@ -33,7 +33,7 @@ Future<Response> reviewLinkPage(Deps deps, Request request, String placeId) asyn
       '<p>Gib Soße, Fleisch, Salat und Brot eine Note. Aus allen Bewertungen entsteht das Ranking'
       '${city == null ? ' deiner Stadt' : ' von ${_escape.convert(city)}'}.</p>'
       '<a class="button" href="/app?review=$placeId">Jetzt bewerten</a>'
-      '<a class="button secondary" href="/#test">Noch kein Konto? Zum Testen bewerben</a>'
+      '<p>Du kannst dich direkt mit deiner E-Mail-Adresse registrieren oder anmelden.</p>'
       '${name == null ? '' : '<p class="source">Ortsdaten: Google Maps</p>'}';
   return _html(
     200,
@@ -46,7 +46,6 @@ Future<Response> reviewLinkPage(Deps deps, Request request, String placeId) asyn
   img { border-radius: 50%; }
   h1 { font-size: 1.5rem; }
   .button { display: block; margin: 12px 0; padding: 14px; border-radius: 12px; background: #ff8c00; color: #17171A; text-decoration: none; font-weight: 600; }
-  .button.secondary { background: none; color: #876008; border: 2px solid currentColor; }
   .source { font-size: 0.75rem; color: #666; margin-top: 24px; }
   .award { margin: 0 0 4px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #965410; }
 </style>

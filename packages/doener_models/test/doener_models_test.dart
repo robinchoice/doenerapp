@@ -70,6 +70,11 @@ void main() {
       expect(Validation.isValidEmail('a@b'), isFalse);
     });
 
+    test('regression: display names can be up to 60 characters long', () {
+      expect(Validation.displayNameError('a' * 60), isNull);
+      expect(Validation.displayNameError('a' * 61), isNotNull);
+    });
+
     test('display name and ratings', () {
       expect(Validation.displayNameError(' R '), isNotNull);
       expect(Validation.displayNameError('Robin'), isNull);

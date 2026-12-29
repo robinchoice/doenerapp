@@ -271,7 +271,7 @@ void main() {
   });
 
   testWidgets('the placeholder name has to go before the app opens', (tester) async {
-    await _pumpApp(tester, loggedIn: true);
+    final (server, _) = await _pumpApp(tester, loggedIn: true);
     expect(find.text('Wie heißt du?'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Döner-Fan-99');
@@ -279,9 +279,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bitte wähle einen eigenen Namen.'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Robin');
+    const name = 'Anna-Lena Elisabeth Müller-Schmidt';
+    await tester.enterText(find.byType(TextField), name);
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
+    expect(server.name, name);
     expect(find.text('Hol deine Döner-Crew dazu'), findsOneWidget);
     expect(find.text('https://doener.test/i/mine'), findsOneWidget);
   });

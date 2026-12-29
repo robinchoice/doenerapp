@@ -1,7 +1,7 @@
 /// Input rules enforced by the server and mirrored in the app's forms.
 abstract final class Validation {
   static const displayNameMin = 2;
-  static const displayNameMax = 30;
+  static const displayNameMax = 60;
   static const reviewTextMax = 2000;
   static const reviewPhotoMaxBytes = 3 * 1024 * 1024;
   static const feedbackMin = 5;

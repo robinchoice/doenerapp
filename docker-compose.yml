@@ -22,6 +22,8 @@ services:
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - LOGIN_SMTP_USER=${LOGIN_SMTP_USER:-}
+      - LOGIN_SMTP_PASSWORD=${LOGIN_SMTP_PASSWORD:-}
       - MAIL_FROM=${MAIL_FROM:-Lieblingsdöner <noreply@localhost>}
       - SIGNUP_OPEN=${SIGNUP_OPEN:-true}
       - SIGNUP_ALLOWLIST=${SIGNUP_ALLOWLIST:-}

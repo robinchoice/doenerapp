@@ -421,6 +421,7 @@ Ein Mehrspalten- oder neues Navigationskonzept braucht vorher Mockupfreigabe.
 | `PUBLIC_URL` | – | Basis für Magic-Links (`/login?token=…`) und Einladungslinks (`/i/…`); ohne steht nur der Code in der Mail |
 | `GOOGLE_PLACES_API_KEY` | – | Ohne Key nur bereits bekannte Läden |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SSL` | –, `587` | Mailversand; ohne Host stehen Codes im Log, in Produktion startet der Server dann nicht |
+| `LOGIN_SMTP_USER`, `LOGIN_SMTP_PASSWORD` | – | Für selbst angeforderte Login-Mails beide setzen und den Server neu starten. Der Proton-SMTP-Benutzer ist die Absenderadresse (z. B. `login@pleasance.org`), der Anzeigename ist „Lieblingsdöner“. Host, Port und TLS bleiben gleich. Ohne beide gilt der Standardversand, bei nur einem Wert scheitert der Start. Einladungen und alle übrigen Mails bleiben bei `MAIL_FROM`. |
 | `APP_ENV` | – (`production` im Image) | `production` macht `SMTP_HOST` zur Pflicht; die lokale Compose setzt `development` |
 | `APP_VERSION` | `dev` (Commit im Image) | Von `/api/v1/health` als `revision` gemeldet |
 | `MAIL_FROM` | `Lieblingsdöner <noreply@localhost>` | Absender |

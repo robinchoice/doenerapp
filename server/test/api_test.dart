@@ -30,6 +30,7 @@ class CapturingMailer implements Mailer {
     String to,
     String subject,
     String text,
+    bool requestedLogin,
     String? replyTo,
     MailAttachment? attachment,
     String? html,
@@ -40,12 +41,14 @@ class CapturingMailer implements Mailer {
     required String to,
     required String subject,
     required String text,
+    bool requestedLogin = false,
     String? replyTo,
     MailAttachment? attachment,
     String? html,
     Map<String, String> headers = const {},
   }) async =>
-      sent.add((to: to, subject: subject, text: text, replyTo: replyTo, attachment: attachment, html: html, headers: headers));
+      sent.add((to: to, subject: subject, text: text, requestedLogin: requestedLogin,
+          replyTo: replyTo, attachment: attachment, html: html, headers: headers));
 }
 
 class CapturingPusher implements Pusher {
@@ -282,6 +285,7 @@ void main() {
       expect((await call('POST', '/auth/login', body: {'email': 'kaputt'})).$1, 400);
       expect((await call('POST', '/auth/login', body: {'email': ' Anna@Example.org '})).$1, 204);
       expect(mailer.sent.last.to, 'anna@example.org');
+      expect(mailer.sent.last.requestedLogin, isTrue);
       final code = lastCode();
 
       final wrong = code == '000000' ? '111111' : '000000';
@@ -1189,6 +1193,7 @@ void main() {
       expect((await call('POST', '/feedback', body: feedback, token: bob)).$1, 204);
       final mail = mailer.sent.last;
       expect(mail.to, 'robin@doener.test');
+      expect(mail.requestedLogin, isFalse);
       expect(mail.subject, 'Feedback von Bob: Karte ruckelt');
       expect(mail.replyTo, 'bob@example.org');
       expect(mail.text, allOf(contains('Karte ruckelt\nbeim Zoomen'), contains('Bob <bob@example.org>'), contains('1.0.0 (42), iOS')));
@@ -1219,6 +1224,7 @@ void main() {
       expect(mailer.sent.length, sent + 1, reason: 'one mail per reporter and review');
       final mail = mailer.sent.last;
       expect(mail.to, 'robin@doener.test');
+      expect(mail.requestedLogin, isFalse);
       expect(mail.subject, 'Gemeldet: Bewertung von Anna bei Kebap Haus');
       expect(mail.replyTo, 'bob@example.org');
       expect(mail.text, allOf(contains('Grund: Spam oder Werbung'), contains('Werbung für einen anderen Laden'), contains(review)));
@@ -1742,6 +1748,7 @@ void main() {
       final (invited, result) = await call('POST', '/auth/invite', body: {'email': ' Tess@Example.org'}, token: robin, closed: true);
       expect((invited, result['testFlight']), (200, null), reason: 'no iPhone, no TestFlight');
       expect(mailer.sent.last.to, 'tess@example.org');
+      expect(mailer.sent.last.requestedLogin, isFalse);
       expect(mailer.sent.last.subject, 'Robin lädt dich zu Lieblingsdöner ein');
 
       final (status, body) = await verify('tess@example.org');
@@ -2399,6 +2406,7 @@ void main() {
     await deliverUpdateMails(deps, pause: Duration.zero);
     expect(mailer.sent.length, mails + 1);
     final mail = mailer.sent.last;
+    expect(mail.requestedLogin, isFalse);
     expect((mail.to, mail.subject), ('leser@example.org', 'Neu bei Lieblingsdöner: Neue Karte'));
     expect(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
     final (_, list) = await call('GET', '/admin/updates', token: admin);

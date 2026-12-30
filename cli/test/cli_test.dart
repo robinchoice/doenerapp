@@ -23,6 +23,7 @@ class CapturingMailer implements Mailer {
     required String to,
     required String subject,
     required String text,
+    bool requestedLogin = false,
     String? replyTo,
     MailAttachment? attachment,
     String? html,

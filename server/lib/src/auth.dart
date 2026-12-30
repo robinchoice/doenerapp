@@ -318,6 +318,7 @@ Future<void> _mailLoginCode(Deps deps, String email,
   final appUrl = android ? (publicUrl == null ? null : '$publicUrl/android') : deps.config.appDownloadUrl;
   await deps.mailer.send(
     to: email,
+    requestedLogin: invitedBy == null,
     subject: invitedBy == null ? 'Dein Login-Code: $code' : '$invitedBy lädt dich zu Lieblingsdöner ein',
     text: '${invitedBy == null ? '' : '$invitedBy hat dir ein Konto bei Lieblingsdöner angelegt.\n\n'}'
         'Dein Code für Lieblingsdöner: $code\n\n'

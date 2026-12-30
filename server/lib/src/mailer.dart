@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:mailer/mailer.dart' as m;
 import 'package:mailer/smtp_server.dart';
 
@@ -10,6 +13,7 @@ abstract interface class Mailer {
     required String to,
     required String subject,
     required String text,
+    bool requestedLogin = false,
     String? replyTo,
     MailAttachment? attachment,
     String? html,
@@ -18,35 +22,43 @@ abstract interface class Mailer {
 }
 
 class SmtpMailer implements Mailer {
-  final SmtpServer _server;
+  static final _random = Random.secure();
+  final SmtpConfig _config;
   final String _from;
+  final Future<void> Function(m.Message, SmtpServer, {Duration? timeout}) deliver;
 
-  SmtpMailer(SmtpConfig config, this._from)
-      : _server = SmtpServer(
-          config.host,
-          port: config.port,
-          username: config.username,
-          password: config.password,
-          ssl: config.ssl,
-        );
+  SmtpMailer(this._config, this._from, {this.deliver = m.send});
 
   @override
   Future<void> send({
     required String to,
     required String subject,
     required String text,
+    bool requestedLogin = false,
     String? replyTo,
     MailAttachment? attachment,
     String? html,
     Map<String, String> headers = const {},
   }) async {
+    final login = requestedLogin ? _config.login : null;
+    final server = SmtpServer(
+      _config.host,
+      port: _config.port,
+      username: login?.username ?? _config.username,
+      password: login?.password ?? _config.password,
+      ssl: _config.ssl,
+    );
     final message = m.Message()
-      ..from = _parseAddress(_from)
+      ..from = login == null ? _parseAddress(_from) : m.Address(login.username, 'Lieblingsdöner')
       ..recipients.add(to)
       ..subject = subject
       ..text = text
       ..html = html;
+    final id = base64Url.encode(List.generate(18, (_) => _random.nextInt(256)));
+    final domain = message.fromAsAddress.encodedAddress.split('@').last;
     message.headers.addAll(headers);
+    message.headers.removeWhere((name, _) => name.toLowerCase() == 'message-id');
+    message.headers['Message-ID'] = '<$id@$domain>';
     if (replyTo != null) message.headers['Reply-To'] = replyTo;
     if (attachment != null) {
       message.attachments.add(
@@ -54,7 +66,7 @@ class SmtpMailer implements Mailer {
       );
     }
     // Each SMTP step waits 60 s by default; a hanging server would hold up the request and the shutdown.
-    await m.send(message, _server, timeout: const Duration(seconds: 10));
+    await deliver(message, server, timeout: const Duration(seconds: 10));
   }
 
   /// Accepts `Name <mail@host>` or a bare address.
@@ -72,6 +84,7 @@ class LogMailer implements Mailer {
     required String to,
     required String subject,
     required String text,
+    bool requestedLogin = false,
     String? replyTo,
     MailAttachment? attachment,
     String? html,

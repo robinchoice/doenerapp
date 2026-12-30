@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:doener_models/discover.dart' show OprfServer;
+import 'package:mailer/mailer.dart' show Address, PracticalAddressValidator;
 import 'package:postgres/postgres.dart';
 
 class SmtpConfig {
@@ -9,7 +10,8 @@ class SmtpConfig {
   final String? username;
   final String? password;
   final bool ssl;
-  const SmtpConfig({required this.host, required this.port, this.username, this.password, required this.ssl});
+  final ({String username, String password})? login;
+  const SmtpConfig({required this.host, required this.port, this.username, this.password, required this.ssl, this.login});
 }
 
 class Config {
@@ -122,6 +124,17 @@ class Config {
         {for (final entry in (get(key) ?? '').split(',')) if (entry.trim().isNotEmpty) entry.trim().toLowerCase()};
 
     final smtpHost = get('SMTP_HOST');
+    final loginUser = get('LOGIN_SMTP_USER');
+    final loginPassword = get('LOGIN_SMTP_PASSWORD');
+    if ((loginUser == null) != (loginPassword == null)) {
+      throw StateError('Set LOGIN_SMTP_USER and LOGIN_SMTP_PASSWORD together or leave both unset');
+    }
+    if (loginUser != null) {
+      if (smtpHost == null) throw StateError('LOGIN_SMTP_USER requires SMTP_HOST');
+      if (!const PracticalAddressValidator().validate(Address(loginUser))) {
+        throw StateError('LOGIN_SMTP_USER must be a sender email address');
+      }
+    }
     // The image sets APP_ENV=production. Without SMTP the log would hand out login codes and links.
     if (smtpHost == null && get('APP_ENV') == 'production') {
       throw StateError('SMTP_HOST is required in production, otherwise login codes would end up in the log');
@@ -156,6 +169,7 @@ class Config {
               username: get('SMTP_USER'),
               password: get('SMTP_PASSWORD'),
               ssl: get('SMTP_SSL') == 'true',
+              login: loginUser == null ? null : (username: loginUser, password: loginPassword!),
             ),
       mailFrom: get('MAIL_FROM') ?? 'Lieblingsdöner <noreply@localhost>',
       webDir: get('WEB_DIR') ?? 'web',

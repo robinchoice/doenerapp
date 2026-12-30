@@ -8,6 +8,17 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Döner</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Lieblingsdöner</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Doner</string>
+		</dict>
+	</array>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>

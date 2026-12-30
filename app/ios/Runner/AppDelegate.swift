@@ -21,6 +21,7 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    CheckInBridge.shared.attach(engineBridge.applicationRegistrar.messenger())
     // AES-GCM through CryptoKit, so the app ships no encryption of its own: opens a contact directory box, nil when the key does not fit
     let crypto = FlutterMethodChannel(name: "com.robinchoice.doener/crypto", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     crypto.setMethodCallHandler { call, result in

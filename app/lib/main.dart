@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +18,7 @@ import 'src/core/maps.dart';
 import 'src/core/push.dart';
 import 'src/core/reminders.dart';
 import 'src/core/session.dart';
+import 'src/features/place/siri_check_in.dart';
 import 'src/features/social/friends.dart';
 
 Future<void> main() async {
@@ -80,6 +83,9 @@ Future<void> startApp() async {
     await data.refreshMine();
   });
 
+  final location = LocationService();
+  if (SiriCheckIn.supported) unawaited(SiriCheckIn(data, location).init());
+
   runApp(
     MultiProvider(
       providers: [
@@ -88,7 +94,7 @@ Future<void> startApp() async {
         Provider<Push?>.value(value: push),
         ChangeNotifierProvider.value(value: session),
         ChangeNotifierProvider.value(value: data),
-        ChangeNotifierProvider(create: (_) => LocationService()),
+        ChangeNotifierProvider.value(value: location),
         ChangeNotifierProvider(create: (_) => Friends(session)),
       ],
       child: DoenerApp(

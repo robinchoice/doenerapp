@@ -38,10 +38,7 @@ class LocationService extends ChangeNotifier {
       }
       denied = permission == LocationPermission.denied || permission == LocationPermission.deniedForever;
       if (!denied && _updates == null) {
-        // Timeout on the Dart side: the web plugin passes timeLimit in the wrong unit.
-        final p = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
-        ).timeout(const Duration(seconds: 15));
+        final p = await _fix();
         position = LatLng(p.latitude, p.longitude);
         _follow();
       }
@@ -50,6 +47,30 @@ class LocationService extends ChangeNotifier {
       debugPrint('Location unavailable: $e');
     }
     notifyListeners();
+  }
+
+  Future<Position>? _runningFix;
+
+  /// One at a time: on iOS a second request would leave the first without an answer.
+  Future<Position> _fix() => _runningFix ??= Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
+        // Timeout on the Dart side: the web plugin passes timeLimit in the wrong unit.
+      ).timeout(const Duration(seconds: 15)).whenComplete(() => _runningFix = null);
+
+  /// Where the user is right now; [position] may be from before the app went to
+  /// the background. Null without permission, which this doesn't ask for.
+  Future<LatLng?> current() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;
+      var p = await _fix().timeout(const Duration(seconds: 8));
+      // The running updates may first hand over their last position from before.
+      if (DateTime.now().difference(p.timestamp) > const Duration(minutes: 1)) p = await _fix().timeout(const Duration(seconds: 8));
+      return LatLng(p.latitude, p.longitude);
+    } catch (e) {
+      debugPrint('Location unavailable: $e');
+      return null;
+    }
   }
 
   /// Keeps [position] current while the app is open, so the check-in button

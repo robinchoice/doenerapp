@@ -1,0 +1,5 @@
+"Check in at ${applicationName}" = "Checke beim ${applicationName} ein";
+"Check me in at ${applicationName}" = "Checke mich beim ${applicationName} ein";
+"Check in with ${applicationName}" = "Mit ${applicationName} einchecken";
+"Check in at the ${applicationName}" = "Check beim ${applicationName} ein";
+"${applicationName} check in" = "Beim ${applicationName} einchecken";

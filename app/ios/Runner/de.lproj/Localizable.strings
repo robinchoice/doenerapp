@@ -1,0 +1,10 @@
+"Check in" = "Einchecken";
+"Checks you in at the kebab shop you are at." = "Checkt dich in dem Döner-Laden ein, bei dem du gerade bist.";
+"Kebab shop" = "Döner-Laden";
+"Which shop are you at?" = "Bei welchem Laden bist du?";
+"You're checked in at %@. Enjoy!" = "Du bist bei %@ eingecheckt. Guten Appetit!";
+"Please log in to the app first." = "Melde dich zuerst in der App an.";
+"I can't find your location. Allow it for the app in the settings." = "Ich finde deinen Standort nicht. Gib ihn in den Einstellungen für die App frei.";
+"You can only check in on site, and there is no kebab shop within 150 meters." = "Einchecken geht nur vor Ort, und in 150 Metern ist kein Döner-Laden.";
+"I can't reach the server right now." = "Ich erreiche den Server gerade nicht.";
+"That didn't work. Please check in using the app." = "Das hat nicht geklappt. Checke bitte in der App ein.";

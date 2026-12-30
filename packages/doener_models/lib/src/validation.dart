@@ -4,6 +4,7 @@ abstract final class Validation {
   static const displayNameMax = 60;
   static const reviewTextMax = 2000;
   static const reviewPhotoMaxBytes = 3 * 1024 * 1024;
+  static const profilePhotoMaxBytes = 1024 * 1024;
   static const feedbackMin = 5;
   static const feedbackMax = 5000;
   static const shopNameMin = 2;
@@ -41,7 +42,7 @@ abstract final class Validation {
 
   static bool isValidRating(double? value) => value == null || (value >= 1 && value <= 5 && value.halfStep == value);
 
-  /// MIME type of a review photo by its first bytes; null for anything but JPEG, PNG and WebP.
+  /// MIME type of a photo by its first bytes; null for anything but JPEG, PNG and WebP.
   static String? photoType(List<int> bytes) {
     bool at(int offset, List<int> magic) =>
         bytes.length >= offset + magic.length && [for (var i = 0; i < magic.length; i++) bytes[offset + i] == magic[i]].every((b) => b);

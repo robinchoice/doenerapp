@@ -54,6 +54,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/pleasance-wordmark.svg
+    - assets/avatars/
   fonts:
     - family: Bricolage Grotesque
       fonts:

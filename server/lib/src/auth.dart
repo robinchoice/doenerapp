@@ -9,6 +9,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'deps.dart';
 import 'http.dart';
+import 'photo_metadata.dart';
 import 'testflight.dart';
 
 const loginRequestTtl = Duration(minutes: 15);
@@ -40,14 +41,21 @@ const signupClosed = ApiException.forbidden(
   'Sign-up is still closed, there is no account for this address yet.',
 );
 
-const accountColumns =
-    'id, email, display_name, diet, expert_mode, push_friends, push_new_places, push_friend_requests, push_reactions, updates_consent_at IS NOT NULL AS update_mails, '
+/// Select expressions for the profile picture of the user [alias].
+String avatarColumns(String alias) =>
+    '$alias.avatar, (SELECT up.id FROM user_photos up WHERE up.user_id = $alias.id) AS user_photo_id';
+
+/// Read from `users` without an alias.
+final accountColumns =
+    'id, email, display_name, ${avatarColumns('users')}, diet, expert_mode, push_friends, push_new_places, push_friend_requests, push_reactions, updates_consent_at IS NOT NULL AS update_mails, '
     'CASE WHEN push_paused_until > now() THEN push_paused_until END AS push_paused_until, '
     'quiet_hours, quiet_days, quiet_start, quiet_end, phone_key IS NOT NULL AS discoverable';
 
 AccountDto accountFromRow(Deps deps, Map<String, dynamic> row) => AccountDto(
       id: row['id'] as String,
       displayName: row['display_name'] as String,
+      avatar: Avatar.parse(row['avatar']),
+      photoId: row['user_photo_id'] as String?,
       diet: Diet.values.byName(row['diet'] as String),
       expertMode: row['expert_mode'] as bool,
       admin: deps.config.adminEmails.contains(row['email']),
@@ -78,7 +86,7 @@ Future<AuthUser> requireUser(Deps deps, Request request) async {
   final row = await queryOne(
     deps.db,
     'SELECT $accountColumns, s.expires_at AS session_expires_at FROM sessions s '
-    'JOIN users u ON u.id = s.user_id '
+    'JOIN users ON users.id = s.user_id '
     'WHERE s.token_hash = @hash AND s.expires_at > now()',
     {'hash': tokenHash},
   );
@@ -157,7 +165,7 @@ void mountAuth(Router router, Deps deps) {
     return noContent();
   });
 
-  // PATCH /users/me — name, diet, expert mode, push settings, pause and quiet
+  // PATCH /users/me — name, profile picture, diet, expert mode, push settings, pause and quiet
   // hours, news by mail; only what is set changes. Switching the mails on
   // keeps the time of the first consent as proof.
   router.patch('/users/me', (Request request) async {
@@ -169,37 +177,52 @@ void mountAuth(Router router, Deps deps) {
     if (!minute(body.quietStart) || !minute(body.quietEnd) || (body.quietDays != null && (body.quietDays! < 0 || body.quietDays! > 127))) {
       throw const ApiException.badRequest('Ungültige Ruhezeiten');
     }
+    final photo = body.photoBase64 == null ? null : decodePhoto(body.photoBase64!, maxBytes: Validation.profilePhotoMaxBytes);
     try {
-      final row = await queryOne(
-        deps.db,
-        'UPDATE users SET display_name = coalesce(@name:text, display_name), diet = coalesce(@diet:text, diet), '
-        'expert_mode = coalesce(@expert:boolean, expert_mode), push_friends = coalesce(@friends:boolean, push_friends), '
-        'push_new_places = coalesce(@places:boolean, push_new_places), '
-        'push_friend_requests = coalesce(@requests:boolean, push_friend_requests), '
-        'push_reactions = coalesce(@reactions:boolean, push_reactions), updates_consent_at = CASE '
-        'WHEN @mails:boolean IS NULL THEN updates_consent_at WHEN @mails:boolean THEN coalesce(updates_consent_at, now()) END, '
-        'push_paused_until = coalesce(@paused:timestamptz, push_paused_until), quiet_hours = coalesce(@quiet:boolean, quiet_hours), '
-        'quiet_days = coalesce(@days:int2, quiet_days), quiet_start = coalesce(@start:int2, quiet_start), '
-        'quiet_end = coalesce(@end:int2, quiet_end) '
-        'WHERE id = @id:uuid '
-        'RETURNING $accountColumns',
-        {
-          'name': body.displayName?.trim(),
-          'diet': body.diet?.name,
-          'expert': body.expertMode,
-          'friends': body.pushFriends,
-          'places': body.pushNewPlaces,
-          'requests': body.pushFriendRequests,
-          'reactions': body.pushReactions,
-          'mails': body.updateMails,
-          'paused': body.pushPausedUntil,
-          'quiet': body.quietHours,
-          'days': body.quietDays,
-          'start': body.quietStart,
-          'end': body.quietEnd,
-          'id': user.id,
-        },
-      );
+      final row = await deps.db.runTx((tx) async {
+        if (photo != null || body.avatar != null) {
+          // Two uploads at once take turns, there is only one photo per account.
+          await tx.execute(Sql.named('SELECT 1 FROM users WHERE id = @me:uuid FOR UPDATE'), parameters: {'me': user.id});
+          await tx.execute(Sql.named('DELETE FROM user_photos WHERE user_id = @me:uuid'), parameters: {'me': user.id});
+        }
+        if (photo != null) {
+          await tx.execute(
+            Sql.named('INSERT INTO user_photos (user_id, content_type, data) VALUES (@me:uuid, @type, @data:bytea)'),
+            parameters: {'me': user.id, 'type': photo.type, 'data': photo.bytes},
+          );
+        }
+        return queryOne(
+          tx,
+          'UPDATE users SET display_name = coalesce(@name:text, display_name), avatar = coalesce(@avatar:text, avatar), diet = coalesce(@diet:text, diet), '
+          'expert_mode = coalesce(@expert:boolean, expert_mode), push_friends = coalesce(@friends:boolean, push_friends), '
+          'push_new_places = coalesce(@places:boolean, push_new_places), '
+          'push_friend_requests = coalesce(@requests:boolean, push_friend_requests), '
+          'push_reactions = coalesce(@reactions:boolean, push_reactions), updates_consent_at = CASE '
+          'WHEN @mails:boolean IS NULL THEN updates_consent_at WHEN @mails:boolean THEN coalesce(updates_consent_at, now()) END, '
+          'push_paused_until = coalesce(@paused:timestamptz, push_paused_until), quiet_hours = coalesce(@quiet:boolean, quiet_hours), '
+          'quiet_days = coalesce(@days:int2, quiet_days), quiet_start = coalesce(@start:int2, quiet_start), '
+          'quiet_end = coalesce(@end:int2, quiet_end) '
+          'WHERE id = @id:uuid '
+          'RETURNING $accountColumns',
+          {
+            'name': body.displayName?.trim(),
+            'avatar': body.avatar?.name,
+            'diet': body.diet?.name,
+            'expert': body.expertMode,
+            'friends': body.pushFriends,
+            'places': body.pushNewPlaces,
+            'requests': body.pushFriendRequests,
+            'reactions': body.pushReactions,
+            'mails': body.updateMails,
+            'paused': body.pushPausedUntil,
+            'quiet': body.quietHours,
+            'days': body.quietDays,
+            'start': body.quietStart,
+            'end': body.quietEnd,
+            'id': user.id,
+          },
+        );
+      });
       return json(accountFromRow(deps, row!).toJson());
     } on UniqueViolationException {
       throw const ApiException.conflict('Der Name ist schon vergeben.');

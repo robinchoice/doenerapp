@@ -6,14 +6,14 @@ import '../../core/session.dart';
 import '../../ui/widgets.dart';
 import 'friends.dart';
 
-enum _Action { report, block, remove }
+enum _Action { report, reportPhoto, block, remove, removePhoto }
 
-/// ⋮ on someone else's review or check-in: report the review, block its
-/// author, and for admins take the review down.
+/// ⋮ on someone else's review, check-in or profile: report the review or the
+/// profile picture, block the account, and for admins take either down.
 class ContentMenu extends StatelessWidget {
   final UserDto user;
 
-  /// Null for a check-in, which can't be reported.
+  /// Null for a check-in or profile; there the own photo can be reported.
   final String? reviewId;
 
   /// The user's content should vanish from the list.
@@ -58,12 +58,12 @@ class ContentMenu extends StatelessWidget {
     }
   }
 
-  Future<void> _remove(BuildContext context) async {
-    final ok = await _confirm(context, 'Bewertung entfernen?', 'Die Bewertung von ${user.displayName} wird endgültig gelöscht.', 'Entfernen');
+  Future<void> _remove(BuildContext context, {required String path, required String what}) async {
+    final ok = await _confirm(context, '$what entfernen?', '$what von ${user.displayName} wird endgültig gelöscht.', 'Entfernen');
     if (!ok || !context.mounted) return;
     try {
-      await context.read<Session>().api.delete('/reviews/$reviewId');
-      if (context.mounted) showMessage(context, 'Bewertung entfernt.');
+      await context.read<Session>().api.delete(path);
+      if (context.mounted) showMessage(context, '$what entfernt.');
       onRemoved?.call();
     } catch (e) {
       if (context.mounted) showMessage(context, e.toString());
@@ -73,21 +73,27 @@ class ContentMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final admin = context.watch<Session>().user?.admin ?? false;
+    final photoId = reviewId == null ? user.photoId : null;
     final button = PopupMenuButton<_Action>(
         tooltip: 'Mehr',
         padding: small ? EdgeInsets.zero : const EdgeInsets.all(8),
         iconSize: small ? 18 : 24,
         icon: Icon(Icons.more_vert, color: small ? Theme.of(context).colorScheme.outline : null),
         onSelected: (action) => switch (action) {
-          _Action.report => showAppSheet(context, (_) => _ReportSheet(reviewId: reviewId!)),
+          _Action.report => showAppSheet(context, (_) => _ReportSheet(path: '/reviews/$reviewId/report', what: 'Bewertung')),
+          _Action.reportPhoto => showAppSheet(context, (_) => _ReportSheet(path: '/photos/$photoId/report', what: 'Profilbild')),
           _Action.block => _block(context),
-          _Action.remove => _remove(context),
+          _Action.remove => _remove(context, path: '/reviews/$reviewId', what: 'Bewertung'),
+          _Action.removePhoto => _remove(context, path: '/photos/$photoId', what: 'Profilbild'),
         },
         itemBuilder: (_) => [
           if (reviewId != null) const PopupMenuItem(value: _Action.report, child: Text('Bewertung melden')),
+          if (photoId != null) const PopupMenuItem(value: _Action.reportPhoto, child: Text('Profilbild melden')),
           PopupMenuItem(value: _Action.block, child: Text('${user.displayName} blockieren')),
           if (admin && reviewId != null && onRemoved != null)
             const PopupMenuItem(value: _Action.remove, child: Text('Bewertung entfernen (Admin)')),
+          if (admin && photoId != null && onRemoved != null)
+            const PopupMenuItem(value: _Action.removePhoto, child: Text('Profilbild entfernen (Admin)')),
         ],
       );
     return small ? SizedBox(width: 32, height: 24, child: button) : button;
@@ -95,8 +101,11 @@ class ContentMenu extends StatelessWidget {
 }
 
 class _ReportSheet extends StatefulWidget {
-  final String reviewId;
-  const _ReportSheet({required this.reviewId});
+  final String path;
+
+  /// What is reported, as the sheet names it.
+  final String what;
+  const _ReportSheet({required this.path, required this.what});
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -117,12 +126,12 @@ class _ReportSheetState extends State<_ReportSheet> {
     setState(() => _busy = true);
     try {
       await context.read<Session>().api.post(
-            '/reviews/${widget.reviewId}/report',
+            widget.path,
             ReportRequest(reason: _reason!, note: Validation.clean(_note.text)).toJson(),
           );
       if (!mounted) return;
       Navigator.of(context).pop();
-      showMessage(context, 'Danke! Wir sehen uns die Bewertung an.');
+      showMessage(context, 'Danke! Wir sehen uns das an.');
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     } finally {
@@ -137,7 +146,7 @@ class _ReportSheetState extends State<_ReportSheet> {
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       children: [
-        Text('Bewertung melden', style: theme.textTheme.titleLarge),
+        Text('${widget.what} melden', style: theme.textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
           'Wir sehen uns jede Meldung an und entfernen, was nicht in die App gehört. Wer gemeldet hat, erfährt niemand.',

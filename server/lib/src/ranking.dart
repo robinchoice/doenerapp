@@ -156,14 +156,14 @@ void mountRanking(Router router, Deps deps) {
     if (rows.isNotEmpty) {
       final friendRows = await query(
         deps.db,
-        '$friendIdsCte SELECT x.place_id, u.id, u.display_name, x.value FROM ($ratings) x '
+        '$friendIdsCte SELECT x.place_id, u.id, u.display_name, ${avatarColumns('u')}, x.value FROM ($ratings) x '
         'JOIN users u ON u.id = x.user_id WHERE x.user_id IN (SELECT id FROM friends) '
         'AND x.place_id = ANY(@ids:_uuid) ORDER BY lower(u.display_name)',
         {'me': me.id, 'ids': [for (final r in rows) r['id'] as String], ...itemParam},
       );
       for (final f in friendRows) {
         friends.putIfAbsent(f['place_id'] as String, () => []).add(FriendRatingDto(
-              user: UserDto(id: f['id'] as String, displayName: f['display_name'] as String),
+              user: userFromRow(f),
               rating: f['value'] as double,
             ));
       }

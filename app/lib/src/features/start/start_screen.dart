@@ -13,6 +13,7 @@ import '../../core/location.dart';
 import '../../core/maps.dart';
 import '../../core/reminders.dart';
 import '../../core/session.dart';
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 import '../inbox/inbox.dart';
 import '../news/news.dart';
@@ -363,6 +364,7 @@ class _StartScreenState extends State<StartScreen> {
                           framed: true,
                           placeName: item.place.name,
                           title: item.user.displayName,
+                          user: item.user,
                           tier: item.user.tier,
                           onTitleTap: () => showUserProfile(context, item.user),
                           subtitle: Localizations.localeOf(context).languageCode == 'en'
@@ -600,7 +602,13 @@ class _LiveChip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(status.user.displayName, style: TextStyle(fontWeight: FontWeight.w600, color: context.accent)),
+            Row(children: [
+              AvatarView(status.user, radius: 10),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(status.user.displayName, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: context.accent)),
+              ),
+            ]),
             Text('isst gerade bei ${status.placeName}', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
             if (FoodItem.byId(status.foodType) case final food?) Text('${food.emoji} ${food.label}', style: Theme.of(context).textTheme.bodySmall),
           ],

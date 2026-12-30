@@ -492,6 +492,29 @@ final migrations = <List<String>>[
   [
     "CREATE INDEX update_deliveries_pending ON update_deliveries (created_at) WHERE status = 'pending'",
   ],
+  [
+    // The default draws one of the app's pictures (Avatar in doener_models) per
+    // account, here also for those that exist. A new picture needs a new default.
+    "ALTER TABLE users ADD COLUMN avatar text NOT NULL DEFAULT (ARRAY['doener', 'duerum', 'spiess', 'meister', 'ayran', "
+        "'zwiebel', 'tomate', 'chili', 'falafel', 'knoblauch', 'pommes', 'zeichen'])[1 + floor(random() * 12)::int]",
+    // The own photo instead. As with review_photos, a new one gets a new id.
+    '''CREATE TABLE user_photos (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+      content_type text NOT NULL,
+      data bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )''',
+    '''CREATE TABLE user_photo_reports (
+      photo_id uuid NOT NULL REFERENCES user_photos (id) ON DELETE CASCADE,
+      reporter_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      reason text NOT NULL,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (photo_id, reporter_id)
+    )''',
+    'CREATE INDEX user_photo_reports_reporter ON user_photo_reports (reporter_id)',
+  ],
 ];
 
 Future<void> migrate(Pool<void> db) async {

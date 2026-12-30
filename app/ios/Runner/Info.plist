@@ -17,9 +17,9 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Findet Leute aus deinem Adressbuch, die Lieblingsdöner nutzen. Die Nummern verlassen dein Handy nur verschleiert.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>An Bewertungen und Feedback kannst du Fotos anhängen.</string>
+	<string>An Bewertungen und Feedback kannst du Fotos anhängen und eins als Profilbild nehmen.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Für Bewertungen und Feedback kannst du ein Foto aufnehmen.</string>
+	<string>Für Bewertungen, Feedback und dein Profilbild kannst du ein Foto aufnehmen.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lieblingsdöner nimmt keinen Ton auf.</string>
 	<key>GMSApiKey</key>

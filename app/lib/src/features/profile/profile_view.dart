@@ -6,12 +6,14 @@ import 'package:provider/provider.dart';
 import '../../core/api.dart';
 import '../../core/app_data.dart';
 import '../../core/session.dart';
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 import '../place/place_detail.dart';
 import '../social/friends.dart';
 import '../social/moderation.dart';
 import '../social/reactions.dart';
 import '../social/comments.dart';
+import 'avatar_sheet.dart';
 
 Future<void> showUserProfile(BuildContext context, UserDto user) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfileScreen(user: user)));
@@ -30,13 +32,14 @@ Future<void> _openPlace(BuildContext context, String placeId) async {
 /// Name, tier and numbers. [checkIns] only for friends and oneself, [friends] and the
 /// progress to the next tier only on the own profile.
 class ProfileHeader extends StatelessWidget {
+  final Widget avatar;
   final String name;
   final int reviewedPlaces;
   final DateTime? since;
   final int? checkIns;
   final int? friends;
   final bool own;
-  const ProfileHeader({super.key, required this.name, required this.reviewedPlaces, this.since, this.checkIns, this.friends, this.own = false});
+  const ProfileHeader({super.key, required this.avatar, required this.name, required this.reviewedPlaces, this.since, this.checkIns, this.friends, this.own = false});
 
   @override
   Widget build(BuildContext context) {
@@ -61,13 +64,7 @@ class ProfileHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: tileColor, borderRadius: BorderRadius.circular(18)),
-              child: Text(name.characters.first.toUpperCase(), style: displayStyle.copyWith(fontSize: 32, color: accentFor(Brightness.dark))),
-            ),
+            avatar,
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -370,7 +367,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           if (!own)
             Padding(
               padding: const EdgeInsets.only(right: 4),
-              child: ContentMenu(user: widget.user, onBlocked: _blocked, small: false),
+              child: ContentMenu(
+                user: profile?.user ?? widget.user,
+                onBlocked: _blocked,
+                onRemoved: _load,
+                small: false,
+              ),
             ),
         ],
       ),
@@ -391,6 +393,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                     children: [
                       ProfileHeader(
+                        avatar: own ? const OwnAvatar() : AvatarView(profile.user, radius: 36),
                         name: profile.user.displayName,
                         reviewedPlaces: profile.user.reviewedPlaces,
                         since: profile.since,

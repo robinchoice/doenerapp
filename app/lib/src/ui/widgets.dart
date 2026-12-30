@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/session.dart';
+import 'avatar.dart';
 import 'brand.dart';
 
 export 'brand.dart';
@@ -312,6 +313,9 @@ class ActivityCard extends StatelessWidget {
   final String? placeName;
   final String title;
 
+  /// The author, for the profile picture; without one, an icon for the [type].
+  final UserDto? user;
+
   /// The author's tier, in front of [subtitle]. A tap on [title] opens [onTitleTap].
   final Tier? tier;
   final VoidCallback? onTitleTap;
@@ -342,6 +346,7 @@ class ActivityCard extends StatelessWidget {
     this.framed = false,
     this.placeName,
     required this.title,
+    this.user,
     this.tier,
     this.onTitleTap,
     this.subtitle,
@@ -375,10 +380,10 @@ class ActivityCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
+                if (user case final user?) GestureDetector(onTap: onTitleTap, child: AvatarView(user, radius: 18)) else CircleAvatar(
                   radius: 18,
                   backgroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                  child: framed ? Text(title.characters.first.toUpperCase()) : isVisit && foodType != null
+                  child: isVisit && foodType != null
                       ? Text(foodEmoji(foodType), style: const TextStyle(fontSize: 18))
                       : Icon(isVisit ? Icons.check_circle : Icons.restaurant, size: 18, color: context.accent),
                 ),

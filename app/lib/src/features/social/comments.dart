@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/session.dart';
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 
 class CommentsButton extends StatefulWidget {
@@ -138,7 +139,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
             : _comments.isEmpty && _error == null ? Center(child: Text(en ? 'Start the conversation.' : 'Fang die Unterhaltung an.'))
             : Align(alignment: Alignment.topCenter, child: ListView(shrinkWrap: true, reverse: true, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
               for (final c in _comments) Padding(padding: const EdgeInsets.only(bottom: 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                CircleAvatar(radius: 16, child: Text(c.user.displayName.characters.first.toUpperCase())),
+                AvatarView(c.user, radius: 16),
                 const SizedBox(width: 10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${c.user.displayName} · ${relativeTime(c.createdAt)}', style: theme.textTheme.labelMedium),

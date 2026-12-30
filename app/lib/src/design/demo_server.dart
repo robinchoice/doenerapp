@@ -7,9 +7,9 @@ import 'package:http/http.dart' as http;
 /// to show without a server or an account.
 class DemoServer {
   static const me = AccountDto(id: 'u1', displayName: 'Robin', expertMode: true);
-  static const _tom = UserDto(id: 'u2', displayName: 'Tom', reviewedPlaces: 14);
-  static const _ina = UserDto(id: 'u3', displayName: 'Ina', reviewedPlaces: 3);
-  static const _mo = UserDto(id: 'u4', displayName: 'Mo', reviewedPlaces: 31);
+  static const _tom = UserDto(id: 'u2', displayName: 'Tom', reviewedPlaces: 14, avatar: Avatar.spiess);
+  static const _ina = UserDto(id: 'u3', displayName: 'Ina', reviewedPlaces: 3, avatar: Avatar.zwiebel);
+  static const _mo = UserDto(id: 'u4', displayName: 'Mo', reviewedPlaces: 31, avatar: Avatar.chili);
 
   static const places = [
     PlaceDto(
@@ -58,6 +58,7 @@ class DemoServer {
   ];
 
   final _start = DateTime.now().toUtc();
+  AccountDto _me = me;
   final _comments = <String, List<PostCommentDto>>{};
   int _commentId = 0;
 
@@ -137,9 +138,14 @@ class DemoServer {
       ).toJson());
     }
 
+    if (request.method == 'PATCH' && path == '/users/me') {
+      _me = _me.applying(UpdateMeRequest.fromJson(jsonDecode(request.body) as Map<String, dynamic>));
+      return json(_me.toJson());
+    }
+
     return switch (path) {
       '/auth/verify' => json(const AuthResponse(token: 'demo', user: me, isNewUser: false).toJson()),
-      '/auth/me' || '/users/me' => json(me.toJson()),
+      '/auth/me' => json(_me.toJson()),
       '/me/inbox' => json(InboxDto(seenAt: now.subtract(const Duration(hours: 1)), items: [
           InboxItemDto(type: 'friend_visit', id: 'i1', timestamp: now, title: 'Tom hat bei Bosporus Grill eingecheckt', placeId: 'p1', userId: 'u2', userName: 'Tom'),
           InboxItemDto(type: 'news', id: 'n1', timestamp: now.subtract(const Duration(days: 2)), title: 'Neu bei Lieblingsdöner', body: 'Die Glocke'),
@@ -188,6 +194,7 @@ class DemoServer {
         userId: user.id,
         userName: user.displayName,
         userReviewedPlaces: user.reviewedPlaces,
+        userAvatar: user.avatar,
         placeId: place.placeId,
         placeName: place.name,
         rating: rating,

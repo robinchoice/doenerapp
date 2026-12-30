@@ -6,6 +6,7 @@ import '../../core/api.dart';
 import '../../core/app_data.dart';
 import '../../core/session.dart';
 import '../../ui/widgets.dart';
+import '../profile/avatar_sheet.dart';
 import '../social/invite.dart';
 
 /// Logs in with a magic-link token (web: `/login?token=…`).
@@ -214,6 +215,8 @@ class _ChooseNameScreenState extends State<ChooseNameScreen> {
         body: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            const Center(child: OwnAvatar(radius: 48)),
+            const SizedBox(height: 16),
             const Text('Unter diesem Namen sehen dich deine Kontakte, wenn du eincheckst.'),
             const SizedBox(height: 16),
             TextField(

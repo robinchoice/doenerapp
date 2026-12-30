@@ -1,3 +1,4 @@
+import 'avatar.dart';
 import 'gamification.dart';
 import 'menu.dart';
 import 'validation.dart';
@@ -209,6 +210,12 @@ class UpdateMeRequest {
   final int? quietDays;
   final int? quietStart;
   final int? quietEnd;
+
+  /// Picks one of the app's pictures and drops the own photo.
+  final Avatar? avatar;
+
+  /// The own photo as profile picture (JPEG, PNG or WebP).
+  final String? photoBase64;
   const UpdateMeRequest({
     this.displayName,
     this.diet,
@@ -223,6 +230,8 @@ class UpdateMeRequest {
     this.quietDays,
     this.quietStart,
     this.quietEnd,
+    this.avatar,
+    this.photoBase64,
   });
 
   factory UpdateMeRequest.fromJson(Json j) => UpdateMeRequest(
@@ -239,6 +248,8 @@ class UpdateMeRequest {
         quietDays: j['quietDays'] as int?,
         quietStart: j['quietStart'] as int?,
         quietEnd: j['quietEnd'] as int?,
+        avatar: _enumOrNull(Avatar.values, j['avatar']),
+        photoBase64: j['photoBase64'] as String?,
       );
   Json toJson() => {
         'displayName': ?displayName,
@@ -254,6 +265,8 @@ class UpdateMeRequest {
         'quietDays': ?quietDays,
         'quietStart': ?quietStart,
         'quietEnd': ?quietEnd,
+        'avatar': ?avatar?.name,
+        'photoBase64': ?photoBase64,
       };
 }
 
@@ -264,7 +277,11 @@ class UserDto {
   final String id;
   final String displayName;
   final int reviewedPlaces;
-  const UserDto({required this.id, required this.displayName, this.reviewedPlaces = 0});
+
+  /// The profile picture: the own photo at `/photos/<photoId>`, without one the [avatar].
+  final Avatar avatar;
+  final String? photoId;
+  const UserDto({required this.id, required this.displayName, this.reviewedPlaces = 0, this.avatar = Avatar.doener, this.photoId});
 
   Tier get tier => Tier.forReviewedPlaces(reviewedPlaces);
 
@@ -272,8 +289,10 @@ class UserDto {
         id: j['id'] as String,
         displayName: j['displayName'] as String,
         reviewedPlaces: j['reviewedPlaces'] as int? ?? 0,
+        avatar: Avatar.parse(j['avatar']),
+        photoId: j['photoId'] as String?,
       );
-  Json toJson() => {'id': id, 'displayName': displayName, 'reviewedPlaces': reviewedPlaces};
+  Json toJson() => {'id': id, 'displayName': displayName, 'reviewedPlaces': reviewedPlaces, 'avatar': avatar.name, 'photoId': photoId};
 
   @override
   bool operator ==(Object other) => other is UserDto && other.id == id && other.displayName == displayName;
@@ -317,6 +336,8 @@ class AccountDto extends UserDto {
   const AccountDto({
     required super.id,
     required super.displayName,
+    super.avatar,
+    super.photoId,
     this.diet = Diet.all,
     this.expertMode = false,
     this.admin = false,
@@ -343,6 +364,8 @@ class AccountDto extends UserDto {
   AccountDto applying(UpdateMeRequest change) => AccountDto(
         id: id,
         displayName: change.displayName ?? displayName,
+        avatar: change.avatar ?? avatar,
+        photoId: change.avatar == null ? photoId : null,
         diet: change.diet ?? diet,
         expertMode: change.expertMode ?? expertMode,
         admin: admin,
@@ -362,6 +385,8 @@ class AccountDto extends UserDto {
   factory AccountDto.fromJson(Json j) => AccountDto(
         id: j['id'] as String,
         displayName: j['displayName'] as String,
+        avatar: Avatar.parse(j['avatar']),
+        photoId: j['photoId'] as String?,
         diet: _enumOrNull(Diet.values, j['diet']) ?? Diet.all,
         expertMode: j['expertMode'] as bool? ?? false,
         admin: j['admin'] as bool? ?? false,
@@ -602,6 +627,13 @@ class ReviewDto {
 
   /// Gives the author's [Tier].
   final int userReviewedPlaces;
+
+  /// The author's profile picture, see [UserDto.avatar].
+  final Avatar userAvatar;
+  final String? userPhotoId;
+
+  /// The author, as far as the review knows them.
+  UserDto get user => UserDto(id: userId, displayName: userName, reviewedPlaces: userReviewedPlaces, avatar: userAvatar, photoId: userPhotoId);
   final String placeId;
   final String placeName;
   final double? rating;
@@ -640,6 +672,8 @@ class ReviewDto {
     required this.userId,
     required this.userName,
     this.userReviewedPlaces = 0,
+    this.userAvatar = Avatar.doener,
+    this.userPhotoId,
     required this.placeId,
     required this.placeName,
     this.rating,
@@ -682,6 +716,8 @@ class ReviewDto {
         userId: j['userId'] as String,
         userName: j['userName'] as String,
         userReviewedPlaces: j['userReviewedPlaces'] as int? ?? 0,
+        userAvatar: Avatar.parse(j['userAvatar']),
+        userPhotoId: j['userPhotoId'] as String?,
         placeId: j['placeId'] as String,
         placeName: j['placeName'] as String,
         rating: _scoreFromJson(j),
@@ -712,6 +748,8 @@ class ReviewDto {
         'userId': userId,
         'userName': userName,
         'userReviewedPlaces': userReviewedPlaces,
+        'userAvatar': userAvatar.name,
+        'userPhotoId': userPhotoId,
         'placeId': placeId,
         'placeName': placeName,
         'rating': rating?.round(),

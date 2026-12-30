@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/haptics.dart';
 import '../../core/push.dart';
 import '../../core/session.dart';
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 import '../profile/profile_view.dart';
 import 'discover.dart';
@@ -153,6 +154,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               header('Anfragen'),
               for (final f in friends.incoming)
                 ListTile(
+                  leading: AvatarView(f.user),
                   title: Text(f.user.displayName),
                   subtitle: const Text('Möchte dich als Kontakt hinzufügen'),
                   onTap: () => showUserProfile(context, f.user),
@@ -163,6 +165,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               header('Gesendete Anfragen'),
               for (final f in friends.outgoing)
                 ListTile(
+                  leading: AvatarView(f.user),
                   title: Text(f.user.displayName),
                   subtitle: const Text('Ausstehend'),
                   trailing: OutlinedButton(onPressed: () => friends.remove(f.id), child: const Text('Zurückziehen')),
@@ -178,7 +181,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               ),
             for (final f in friends.accepted)
               ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
+                leading: AvatarView(f.user),
                 title: Text(f.user.displayName),
                 subtitle: TierLabel(f.user.tier),
                 onTap: () => showUserProfile(context, f.user),
@@ -273,6 +276,7 @@ class _FriendSearchState extends State<_FriendSearch> {
         if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
         for (final u in _results)
           ListTile(
+            leading: AvatarView(u),
             title: Text(u.displayName),
             subtitle: TierLabel(u.tier),
             onTap: () => showUserProfile(context, u),

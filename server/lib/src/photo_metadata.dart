@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:doener_models/doener_models.dart';
 import 'package:postgres/postgres.dart';
+
+import 'http.dart';
 
 /// Strips the photos stored before uploads were stripped, one at a time.
 /// Runs once: afterwards it removes its own schedule.
@@ -24,7 +28,25 @@ Future<void> stripStoredPhotos(Session db) async {
   await db.execute("DELETE FROM schedules WHERE name = 'photo_metadata'");
 }
 
-/// [bytes] of a review photo without its metadata: no location, time, camera
+/// An uploaded photo, checked and without its metadata.
+({List<int> bytes, String type}) decodePhoto(String base64Photo, {required int maxBytes}) {
+  final List<int> bytes;
+  try {
+    bytes = base64.decode(base64Photo);
+  } on FormatException {
+    throw const ApiException.badRequest('Foto ist kein gültiges Base64');
+  }
+  if (bytes.length > maxBytes) throw const ApiException(413, 'Foto zu groß');
+  final type = Validation.photoType(bytes);
+  if (type == null) throw const ApiException.badRequest('Foto muss JPEG, PNG oder WebP sein');
+  try {
+    return (bytes: stripPhotoMetadata(bytes, type), type: type);
+  } on FormatException {
+    throw const ApiException.badRequest('Foto ist beschädigt');
+  }
+}
+
+/// [bytes] of a photo without its metadata: no location, time, camera
 /// or embedded thumbnails, which everyone who sees the photo could read.
 /// JPEGs keep their orientation, so phones' photos don't turn sideways.
 /// Throws a [FormatException] if the file is broken.

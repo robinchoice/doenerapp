@@ -932,7 +932,7 @@ void main() {
 
     test('public profile: tier and reviews for everyone, check-ins for friends', () async {
       final (_, own) = await call('GET', '/users/${annaUser.id}/profile', token: anna);
-      expect(own['user'], {'id': annaUser.id, 'displayName': 'Anna', 'reviewedPlaces': 1});
+      expect(own['user'], {'id': annaUser.id, 'displayName': 'Anna', 'reviewedPlaces': 1, 'avatar': annaUser.avatar.name, 'photoId': null});
       expect((own['reviews'] as List).single['userReviewedPlaces'], 1);
       expect(own['checkIns'], greaterThan(0));
       expect(own['since'], isNotNull);
@@ -1005,7 +1005,7 @@ void main() {
       final (_, myReviews) = await call('GET', '/me/reviews', token: anna);
       expect((myReviews as List).single['reactions'], {'🙋': 1});
       expect(myReviews.single['reactors'], [
-        {'emoji': '🙋', 'user': {'id': bobUser.id, 'displayName': 'Bob', 'reviewedPlaces': 0}},
+        {'emoji': '🙋', 'user': {'id': bobUser.id, 'displayName': 'Bob', 'reviewedPlaces': 0, 'avatar': bobUser.avatar.name, 'photoId': null}},
       ], reason: 'the author sees which friends reacted');
       final (_, myVisits) = await call('GET', '/me/visits', token: anna);
       expect((myVisits as List).firstWhere((v) => v['id'] == visit.id)['reactions'], {'🥙': 1});
@@ -1209,6 +1209,77 @@ void main() {
       expect((await call('POST', '/shop-reports', body: {'name': 'Erbil', 'latitude': 48.0}, token: bob)).$1, 204);
       final rows = await db.execute('SELECT count(*)::int FROM shop_reports');
       expect(rows.first.first, 1);
+    });
+
+    test('profile pictures: a random icon first, then an own icon or photo, shown wherever the account appears', () async {
+      final avatars = await db.execute('SELECT avatar FROM users');
+      expect([for (final [a] in avatars) a], everyElement(isIn(Avatar.values.map((a) => a.name))));
+      Future<(int, dynamic)> patch(Map<String, dynamic> body) => call('PATCH', '/users/me', body: body, token: anna);
+      Future<UserDto> saved(Map<String, dynamic> body) async {
+        final (status, json) = await patch(body);
+        expect(status, 200, reason: '$json');
+        return UserDto.fromJson(json as Map<String, dynamic>);
+      }
+
+      expect((await saved({'avatar': 'zwiebel'})).avatar, Avatar.zwiebel);
+      expect((await patch({'avatar': 'baklava'})).$1, 400);
+
+      final exif = [0xff, 0xe1, 0x00, 0x0c, ...'Exif\x00\x00'.codeUnits, 1, 2, 3, 4];
+      final image = [0xff, 0xda, 0x00, 0x02, 9, 8, 7, 0xff, 0xd9];
+      final jpeg = [0xff, 0xd8, ...exif, ...image];
+      final first = await saved({'photoBase64': base64.encode(jpeg)});
+      expect(first.avatar, Avatar.zwiebel);
+      expect(first.photoId, isNotNull);
+      final response = await handler(Request('GET', Uri.parse('http://localhost/api/v1/photos/${first.photoId}')));
+      expect(response.headers['content-type'], 'image/jpeg');
+      expect(await response.read().expand((chunk) => chunk).toList(), [0xff, 0xd8, ...image], reason: 'without metadata');
+      expect((await saved({'displayName': 'Anna'})).photoId, first.photoId, reason: 'other changes keep it');
+
+      expect((await patch({'photoBase64': base64.encode([1, 2, 3])})).$1, 400);
+      expect((await patch({'photoBase64': base64.encode([...jpeg, ...List.filled(Validation.profilePhotoMaxBytes, 0)])})).$1, 413);
+      final photo = (await saved({'photoBase64': base64.encode(jpeg)})).photoId!;
+      expect(photo, isNot(first.photoId), reason: 'a new photo gets a new URL');
+      expect((await call('GET', '/photos/${first.photoId}')).$1, 404);
+
+      // Everyone gets the picture with the name.
+      void shows(dynamic user, String where) => expect((user['avatar'], user['photoId']), ('zwiebel', photo), reason: where);
+      shows((await call('GET', '/auth/me', token: anna)).$2, 'account');
+      shows((await call('GET', '/users/${annaUser.id}/profile', token: bob)).$2['user'], 'profile');
+      shows(((await call('GET', '/users/search?q=an', token: bob)).$2 as List).single, 'search');
+      shows(((await call('GET', '/friends', token: bob)).$2 as List).singleWhere((f) => f['user']['id'] == annaUser.id)['user'], 'friends');
+      final (_, feed) = await call('GET', '/feed', token: bob);
+      shows((feed['items'] as List).firstWhere((i) => i['user']['id'] == annaUser.id)['user'], 'feed');
+      final (_, reviews) = await call('GET', '/places/place-kebap/reviews');
+      final review = (reviews as List).singleWhere((r) => r['userId'] == annaUser.id);
+      expect((review['userAvatar'], review['userPhotoId']), ('zwiebel', photo));
+      final (_, invite) = await call('GET', '/me/invite', token: anna);
+      shows((await call('GET', '/invites/${invite['code']}')).$2, 'invite');
+
+      // Reports go to Robin, who takes the photo down: the icon shows again.
+      final sent = mailer.sent.length;
+      expect((await call('POST', '/photos/$photo/report', body: {'reason': 'offensive'}, token: anna)).$1, 400, reason: 'own photo');
+      expect((await call('POST', '/photos/${first.photoId}/report', body: {'reason': 'offensive'}, token: bob)).$1, 404);
+      expect((await call('POST', '/photos/$photo/report', body: {'reason': 'offensive'}, token: bob)).$1, 204);
+      expect((await call('POST', '/photos/$photo/report', body: {'reason': 'offensive'}, token: bob)).$1, 204);
+      expect(mailer.sent.length, sent + 1, reason: 'one mail per reporter and photo');
+      expect(mailer.sent.last.subject, 'Gemeldet: Profilbild von Anna');
+      expect(mailer.sent.last.text, contains('/api/v1/photos/$photo'));
+      expect((await call('DELETE', '/photos/$photo', token: bob)).$1, 403, reason: 'admins only');
+      final (robin, _) = await signUp('robin@doener.test', 'Robin');
+      expect((await call('DELETE', '/photos/$photo', token: robin)).$1, 204);
+      expect((await call('GET', '/photos/$photo')).$1, 404);
+      final (_, me) = await call('GET', '/auth/me', token: anna);
+      expect((me['avatar'], me['photoId']), ('zwiebel', null));
+
+      await saved({'photoBase64': base64.encode(jpeg)});
+      final picked = await saved({'avatar': 'chili'});
+      expect((picked.avatar, picked.photoId), (Avatar.chili, null), reason: 'an icon replaces the photo');
+    });
+
+    test('the random icon covers exactly the pictures of the app', () {
+      final sql = migrations.expand((steps) => steps).singleWhere((sql) => sql.contains('ADD COLUMN avatar'));
+      expect([for (final m in RegExp("'([a-z]+)'").allMatches(sql)) m.group(1)], Avatar.values.map((a) => a.name));
+      expect(sql, contains('random() * ${Avatar.values.length})'));
     });
 
     test('reporting reviews and blocking users', () async {
@@ -1634,7 +1705,7 @@ void main() {
       expect(status, 201);
       expect(first['text'], 'Guten Appetit!');
       expect(first['user']['id'], friendUser.id);
-      expect((first['user'] as Map).keys, unorderedEquals(['id', 'displayName', 'reviewedPlaces']));
+      expect((first['user'] as Map).keys, unorderedEquals(['id', 'displayName', 'reviewedPlaces', 'avatar', 'photoId']));
       final (_, second) = await call('POST', path, token: owner, body: {'text': 'Danke!'});
       final (_, page) = await call('GET', '$path?limit=1', token: friend);
       expect(page['hasMore'], isTrue);
@@ -2299,7 +2370,8 @@ void main() {
     await db.execute("DELETE FROM schedules WHERE name = 'photo_metadata'");
     await db.execute('ALTER TABLE reviews DROP COLUMN halal, DROP COLUMN meat_distribution, DROP COLUMN filling');
     await db.execute('DROP TABLE phone_codes');
-    await db.execute('ALTER TABLE users DROP COLUMN phone_key');
+    await db.execute('ALTER TABLE users DROP COLUMN phone_key, DROP COLUMN avatar');
+    await db.execute('DROP TABLE user_photo_reports, user_photos');
     final activeViewVersion = migrations.indexWhere((steps) => steps.any((sql) => sql.startsWith('CREATE VIEW active_place_view'))) + 1;
     await db.execute(Sql.named('DELETE FROM schema_migrations WHERE version >= @version'), parameters: {'version': activeViewVersion});
     await migrate(db);

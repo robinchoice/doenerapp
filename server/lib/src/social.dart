@@ -142,7 +142,7 @@ void mountSocial(Router router, Deps deps) {
       final cursor = decodeCursor(request.url.queryParameters['cursor']);
       final limit = queryInt(request, 'limit', fallback: 50, min: 1, max: 50);
       final rows = await query(deps.db,
-          'SELECT c.id, c.user_id, c.text, c.created_at, u.display_name, ${reviewedPlacesOf("u.id")} AS reviewed_places '
+          'SELECT c.id, c.user_id, c.text, c.created_at, u.display_name, ${avatarColumns("u")}, ${reviewedPlacesOf("u.id")} AS reviewed_places '
           'FROM post_comments c JOIN users u ON u.id = c.user_id WHERE c.$column = @id:uuid AND ${notBlocked("c.user_id")} '
           '${cursor == null ? "" : "AND (c.created_at, c.id) < (@ts:timestamptz, @cursorId:uuid) "}'
           'ORDER BY c.created_at DESC, c.id DESC LIMIT @limit:int4',
@@ -150,7 +150,7 @@ void mountSocial(Router router, Deps deps) {
       final page = rows.take(limit).toList();
       return json(PostCommentsPage(
           comments: [for (final r in page) PostCommentDto(id: r['id'] as String,
-              user: UserDto(id: r['user_id'] as String, displayName: r['display_name'] as String, reviewedPlaces: r['reviewed_places'] as int),
+              user: userFromRow({...r, 'id': r['user_id']}),
               text: r['text'] as String, createdAt: r['created_at'] as DateTime)],
           hasMore: rows.length > limit,
           cursor: rows.length > limit ? encodeCursor(page.last['created_at'] as DateTime, page.last['id'] as String) : null).toJson());
@@ -168,7 +168,7 @@ void mountSocial(Router router, Deps deps) {
       final row = await queryOne(deps.db,
           'INSERT INTO post_comments (user_id, $column, text) VALUES (@me:uuid, @id:uuid, @text) RETURNING id, created_at',
           {'me': me.id, 'id': postId, 'text': text});
-      return json(PostCommentDto(id: row!['id'] as String, user: UserDto(id: me.id, displayName: me.displayName, reviewedPlaces: me.account.reviewedPlaces), text: text, createdAt: row['created_at'] as DateTime).toJson(), status: 201);
+      return json(PostCommentDto(id: row!['id'] as String, user: UserDto(id: me.id, displayName: me.displayName, avatar: me.account.avatar, photoId: me.account.photoId), text: text, createdAt: row['created_at'] as DateTime).toJson(), status: 201);
     });
     router.delete('/$table/<id>/comments/<commentId>', (Request request, String id, String commentId) async {
       final me = await requireUser(deps, request);
@@ -233,7 +233,7 @@ void mountSocial(Router router, Deps deps) {
     final me = await requireUser(deps, request);
     final rows = await query(
       deps.db,
-      '$friendIdsCte SELECT u.id, u.display_name, u.live_until, u.live_food_type, p.google_place_id, p.name '
+      '$friendIdsCte SELECT u.id, u.display_name, ${avatarColumns('u')}, u.live_until, u.live_food_type, p.google_place_id, p.name '
       'FROM users u JOIN places p ON p.id = u.live_place_id '
       'WHERE u.id IN (SELECT id FROM friends) AND u.live_until > now() ORDER BY u.live_until DESC',
       {'me': me.id},
@@ -241,7 +241,7 @@ void mountSocial(Router router, Deps deps) {
     return json([
       for (final r in rows)
         LiveStatusDto(
-          user: UserDto(id: r['id'] as String, displayName: r['display_name'] as String),
+          user: userFromRow(r),
           placeId: r['google_place_id'] as String,
           placeName: r['name'] as String,
           foodType: r['live_food_type'] as String?,
@@ -266,7 +266,7 @@ void mountSocial(Router router, Deps deps) {
     final pattern = '${q.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
     final rows = await query(
       deps.db,
-      'SELECT u.id, u.display_name, ${reviewedPlacesOf('u.id')} AS reviewed_places FROM users u '
+      'SELECT u.id, u.display_name, ${avatarColumns('u')}, ${reviewedPlacesOf('u.id')} AS reviewed_places FROM users u '
       'WHERE u.display_name ILIKE @pattern AND u.id <> @me:uuid AND ${notBlocked('u.id')} '
       'ORDER BY lower(display_name) LIMIT 20',
       {'pattern': pattern, 'me': me.id},
@@ -336,7 +336,7 @@ void mountSocial(Router router, Deps deps) {
       {'id': requireUuid(id), 'me': me.id},
     );
     if (row == null) throw const ApiException.notFound('Anfrage nicht gefunden');
-    final full = await queryOne(deps.db, '$_friendshipSelect WHERE f.id = @id:uuid', {'id': id});
+    final full = await queryOne(deps.db, '$_friendshipSelect WHERE f.id = @id:uuid', {'id': id, 'me': me.id});
     return json(_friendshipFromRow(full!, me.id).toJson());
   });
 
@@ -389,7 +389,7 @@ void mountSocial(Router router, Deps deps) {
       'DO UPDATE SET status = \'accepted\' RETURNING id',
       {'inviter': inviter.id, 'me': me.id},
     );
-    final full = await queryOne(deps.db, '$_friendshipSelect WHERE f.id = @id:uuid', {'id': row!['id']});
+    final full = await queryOne(deps.db, '$_friendshipSelect WHERE f.id = @id:uuid', {'id': row!['id'], 'me': me.id});
     return json(_friendshipFromRow(full!, me.id).toJson());
   });
 
@@ -473,27 +473,17 @@ Future<void> _mailFeedback(Deps deps, String to, AuthUser me, String message, Fe
   }
 }
 
+/// Friendships of `@me` with the other side as the user.
 final _friendshipSelect = 'SELECT f.id, f.status, f.created_at, f.requester_id, f.addressee_id, '
-    'r.display_name AS requester_name, a.display_name AS addressee_name, '
-    '${reviewedPlacesOf('r.id')} AS requester_places, ${reviewedPlacesOf('a.id')} AS addressee_places FROM friendships f '
-    'JOIN users r ON r.id = f.requester_id JOIN users a ON a.id = f.addressee_id';
+    'u.id AS user_id, u.display_name, ${avatarColumns('u')}, ${reviewedPlacesOf('u.id')} AS reviewed_places FROM friendships f '
+    'JOIN users u ON u.id = CASE WHEN f.requester_id = @me:uuid THEN f.addressee_id ELSE f.requester_id END';
 
 FriendshipDto _friendshipFromRow(Map<String, dynamic> row, String me, {Set<Object?> muted = const {}}) {
   final outgoing = row['requester_id'] == me;
   return FriendshipDto(
     muted: muted.contains(outgoing ? row['addressee_id'] : row['requester_id']),
     id: row['id'] as String,
-    user: outgoing
-        ? UserDto(
-            id: row['addressee_id'] as String,
-            displayName: row['addressee_name'] as String,
-            reviewedPlaces: row['addressee_places'] as int,
-          )
-        : UserDto(
-            id: row['requester_id'] as String,
-            displayName: row['requester_name'] as String,
-            reviewedPlaces: row['requester_places'] as int,
-          ),
+    user: userFromRow({...row, 'id': row['user_id']}),
     status: FriendshipStatus.values.byName(row['status'] as String),
     direction: outgoing ? FriendshipDirection.outgoing : FriendshipDirection.incoming,
     createdAt: row['created_at'] as DateTime,
@@ -521,8 +511,8 @@ InviteDto _invite(Deps deps, Request request, String code) =>
     InviteDto(code: code, url: '${deps.config.publicBase(request.requestedUri)}/i/$code');
 
 Future<UserDto?> _inviter(Deps deps, String code) async {
-  final row = await queryOne(deps.db, 'SELECT id, display_name FROM users WHERE invite_code = @code', {'code': code});
-  return row == null ? null : UserDto(id: row['id'] as String, displayName: row['display_name'] as String);
+  final row = await queryOne(deps.db, 'SELECT u.id, u.display_name, ${avatarColumns('u')} FROM users u WHERE u.invite_code = @code', {'code': code});
+  return row == null ? null : userFromRow(row);
 }
 
 /// `/i/<code>` — what a shared invite link shows without the app: a page with
@@ -575,7 +565,7 @@ Future<Map<String, UserDto>> _usersById(Deps deps, Set<String> ids) async {
   if (ids.isEmpty) return {};
   final rows = await query(
     deps.db,
-    'SELECT u.id, u.display_name, ${reviewedPlacesOf('u.id')} AS reviewed_places FROM users u WHERE u.id = ANY(@ids:_uuid)',
+    'SELECT u.id, u.display_name, ${avatarColumns('u')}, ${reviewedPlacesOf('u.id')} AS reviewed_places FROM users u WHERE u.id = ANY(@ids:_uuid)',
     {'ids': ids.toList()},
   );
   return {for (final r in rows) r['id'] as String: userFromRow(r)};

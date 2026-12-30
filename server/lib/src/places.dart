@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:doener_models/doener_models.dart';
@@ -79,7 +78,8 @@ String myReaction(String column, String id) =>
 /// Select expression: who reacted to [column] = [id], oldest first. Only friends of `@me`
 /// are named, so it needs [friendIdsCte].
 String reactorsOf(String column, String id) => '(SELECT jsonb_agg(jsonb_build_object(\'emoji\', x.emoji, '
-    '\'user\', jsonb_build_object(\'id\', u.id, \'displayName\', u.display_name)) ORDER BY x.created_at) '
+    '\'user\', jsonb_build_object(\'id\', u.id, \'displayName\', u.display_name, \'avatar\', u.avatar, \'photoId\', '
+    '(SELECT up.id FROM user_photos up WHERE up.user_id = u.id))) ORDER BY x.created_at) '
     'FROM reactions x JOIN users u ON u.id = x.user_id WHERE x.$column = $id AND x.user_id IN (SELECT id FROM friends)) AS reactors';
 
 /// The `reactors` column of [reactorsOf].
@@ -93,11 +93,13 @@ Map<String, int> reactionsFromRow(Map<String, dynamic> row) =>
 /// Select expression: how many places the user [userId] (an SQL expression) reviewed — gives their tier.
 String reviewedPlacesOf(String userId) => '(SELECT count(*) FROM reviews rp WHERE rp.user_id = $userId)::int';
 
-/// A user from a row with `id`, `display_name` and `reviewed_places`.
+/// A user from a row with `id`, `display_name`, [avatarColumns] and `reviewed_places` where the tier shows.
 UserDto userFromRow(Map<String, dynamic> row) => UserDto(
       id: row['id'] as String,
       displayName: row['display_name'] as String,
-      reviewedPlaces: row['reviewed_places'] as int,
+      reviewedPlaces: row['reviewed_places'] as int? ?? 0,
+      avatar: Avatar.parse(row['avatar']),
+      photoId: row['user_photo_id'] as String?,
     );
 
 ReviewDto reviewFromRow(Map<String, dynamic> row) => ReviewDto(
@@ -105,6 +107,8 @@ ReviewDto reviewFromRow(Map<String, dynamic> row) => ReviewDto(
       userId: row['user_id'] as String,
       userName: row['display_name'] as String,
       userReviewedPlaces: row['user_reviewed_places'] as int,
+      userAvatar: Avatar.parse(row['avatar']),
+      userPhotoId: row['user_photo_id'] as String?,
       placeId: row['google_place_id'] as String,
       placeName: row['place_name'] as String,
       rating: row['rating'] as double?,
@@ -141,7 +145,7 @@ VisitDto visitFromRow(Map<String, dynamic> row) => VisitDto(
       reactors: reactorsFromRow(row),
     );
 
-final _reviewSelect = 'SELECT r.*, $reviewItemsJson, $reviewPhotoId, $reviewVisitCount, u.display_name, '
+final _reviewSelect = 'SELECT r.*, $reviewItemsJson, $reviewPhotoId, $reviewVisitCount, u.display_name, ${avatarColumns('u')}, '
     '${reviewedPlacesOf('r.user_id')} AS user_reviewed_places, p.google_place_id, p.name AS place_name '
     'FROM reviews r JOIN users u ON u.id = r.user_id JOIN places p ON p.id = r.place_id';
 const _visitSelect = 'SELECT v.*, u.display_name, p.google_place_id, p.name AS place_name FROM visits v '
@@ -356,7 +360,7 @@ void mountPlaces(Router router, Deps deps) {
     }
     final veganOptions = veganRated ? true : body.veganOptions;
     final ayranHomemade = ayranRated ? true : body.ayranHomemade;
-    final photo = body.photoBase64 == null ? null : _decodePhoto(body.photoBase64!);
+    final photo = body.photoBase64 == null ? null : decodePhoto(body.photoBase64!, maxBytes: Validation.reviewPhotoMaxBytes);
     final meats = [for (final m in Meat.values) if (body.meats?.contains(m) ?? false) m.name];
     if (ratings.isEmpty &&
         veganOptions == null &&
@@ -444,9 +448,10 @@ void mountPlaces(Router router, Deps deps) {
     return json(reviewFromRow(row!).toJson());
   });
 
-  // GET /photos/<id> — a review photo. A new photo gets a new id, so this never changes.
+  // GET /photos/<id> — a review photo or profile picture. A new photo gets a new id, so this never changes.
   router.get('/photos/<id>', (Request request, String id) async {
-    final row = await queryOne(deps.db, 'SELECT content_type, data FROM review_photos WHERE id = @id:uuid', {'id': requireUuid(id)});
+    final row = await queryOne(deps.db, 'SELECT content_type, data FROM review_photos WHERE id = @id:uuid '
+        'UNION ALL SELECT content_type, data FROM user_photos WHERE id = @id:uuid', {'id': requireUuid(id)});
     if (row == null) throw const ApiException.notFound('Foto nicht gefunden');
     return Response.ok(row['data'] as List<int>, headers: {
       'content-type': row['content_type'] as String,
@@ -540,7 +545,7 @@ void mountPlaces(Router router, Deps deps) {
     final params = {'id': requireUuid(id), 'me': me.id};
     final user = await queryOne(
       deps.db,
-      'SELECT u.id, u.display_name, ${reviewedPlacesOf('u.id')} AS reviewed_places, '
+      'SELECT u.id, u.display_name, ${avatarColumns('u')}, ${reviewedPlacesOf('u.id')} AS reviewed_places, '
       'LEAST((SELECT min(created_at) FROM reviews WHERE user_id = u.id), (SELECT min(visited_at) FROM visits WHERE user_id = u.id)) AS since '
       'FROM users u WHERE u.id = @id:uuid AND ${notBlocked('u.id')}',
       params,
@@ -655,21 +660,4 @@ T? plurality<T extends Object>(Iterable<T?> answers) {
   final most = counts.values.reduce(math.max);
   final top = [for (final e in counts.entries) if (e.value == most) e.key];
   return top.length == 1 ? top.single : null;
-}
-
-({List<int> bytes, String type}) _decodePhoto(String base64Photo) {
-  final List<int> bytes;
-  try {
-    bytes = base64.decode(base64Photo);
-  } on FormatException {
-    throw const ApiException.badRequest('Foto ist kein gültiges Base64');
-  }
-  if (bytes.length > Validation.reviewPhotoMaxBytes) throw const ApiException(413, 'Foto zu groß');
-  final type = Validation.photoType(bytes);
-  if (type == null) throw const ApiException.badRequest('Foto muss JPEG, PNG oder WebP sein');
-  try {
-    return (bytes: stripPhotoMetadata(bytes, type), type: type);
-  } on FormatException {
-    throw const ApiException.badRequest('Foto ist beschädigt');
-  }
 }

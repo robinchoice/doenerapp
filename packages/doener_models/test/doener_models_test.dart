@@ -19,6 +19,18 @@ void main() {
     expect(PlaceDto.fromJson(older).isClosed, isFalse);
   });
 
+  test('profile pictures: an own photo stays until an icon is picked, unknown icons stay readable', () {
+    const account = AccountDto(id: 'u', displayName: 'Robin', avatar: Avatar.chili, photoId: 'p');
+    final back = AccountDto.fromJson(account.toJson());
+    expect((back.avatar, back.photoId), (Avatar.chili, 'p'));
+    final renamed = account.applying(const UpdateMeRequest(displayName: 'Neu'));
+    expect((renamed.avatar, renamed.photoId), (Avatar.chili, 'p'));
+    final picked = account.applying(const UpdateMeRequest(avatar: Avatar.ayran));
+    expect((picked.avatar, picked.photoId), (Avatar.ayran, null));
+    expect(UserDto.fromJson({...account.toJson(), 'avatar': 'baklava'}).avatar, Avatar.doener);
+    expect(UserDto.fromJson(const {'id': 'u', 'displayName': 'Alt'}).avatar, Avatar.doener);
+  });
+
   test('tier by reviewed places', () {
     expect(Tier.forReviewedPlaces(0), Tier.doenerneuling);
     expect(Tier.forReviewedPlaces(2), Tier.doenerneuling);
@@ -54,7 +66,7 @@ void main() {
     const all = UpdateMeRequest(
       displayName: 'Neu', diet: Diet.vegetarian, expertMode: false, pushFriends: false, pushNewPlaces: false,
       pushFriendRequests: false, pushReactions: false, updateMails: true, quietHours: false, quietDays: 3,
-      quietStart: 120, quietEnd: 300,
+      quietStart: 120, quietEnd: 300, avatar: Avatar.chili,
     );
     final everything = account.applying(all).toJson();
     for (final MapEntry(:key, :value) in all.toJson().entries) {

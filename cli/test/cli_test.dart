@@ -134,6 +134,20 @@ void main() {
     expect((await phone.cli(['whoami'])).out, login.json['user']['displayName']);
   });
 
+  test('avatar shows and changes the profile picture', () async {
+    final phone = await device();
+    await phone.cli(['login', '--email', freshEmail()]);
+    expect((await phone.cli(['avatar'])).out, startsWith('Profilbild: '));
+
+    final icon = await phone.cli(['avatar', '--icon', 'ayran', '--json']);
+    expect(icon.json, {'avatar': 'ayran', 'photoId': null});
+    final file = File('${phone.env['XDG_CONFIG_HOME']}/bild.jpg')..writeAsBytesSync([0xff, 0xd8, 0xff, 0xda, 0, 2, 9, 0xff, 0xd9]);
+    expect((await phone.cli(['avatar', '--photo', file.path])).out, 'Profilbild: eigenes Foto');
+
+    expect((await phone.cli(['avatar', '--icon', 'baklava'])).code, Exit.usage);
+    expect((await phone.cli(['avatar', '--photo', '/gibt/es/nicht'])).code, Exit.usage);
+  });
+
   test('logout revokes the token on the server', () async {
     final phone = await device();
     await phone.cli(['login', '--email', freshEmail()]);

@@ -12,6 +12,7 @@ import '../news/news.dart';
 import '../settings/settings_screen.dart';
 import '../social/friends.dart';
 import '../social/invite.dart';
+import 'avatar_sheet.dart';
 import 'mine.dart';
 import 'profile_view.dart';
 
@@ -80,6 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ProfileHeader(
+                          avatar: const OwnAvatar(),
                           name: user?.displayName ?? 'Döner-Fan',
                           reviewedPlaces: reviews.length,
                           since: since,

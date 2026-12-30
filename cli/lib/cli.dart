@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'src/client.dart';
 import 'src/command.dart';
 import 'src/commands/auth.dart';
+import 'src/commands/avatar.dart';
 import 'src/commands/feed.dart';
 import 'src/commands/comments.dart';
 import 'src/commands/discover.dart';
@@ -24,6 +25,7 @@ export 'src/session.dart' show sessionFile;
 /// Every command of the CLI. A new one goes in here (README, „CLI“).
 final commands = <String, Command>{
   ...auth,
+  'avatar': avatar,
   'nearby': nearby,
   'search': search,
   'ranking': ranking,

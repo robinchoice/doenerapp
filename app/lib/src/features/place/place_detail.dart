@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/app_data.dart';
 import '../../core/session.dart';
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 import '../../core/maps.dart';
 import '../ranking/best_of.dart';
@@ -248,7 +249,7 @@ class _PlaceDetailState extends State<PlaceDetail> {
                 showAuthor: true,
                 friend: friendIds.contains(r.userId),
                 menu: ContentMenu(
-                  user: UserDto(id: r.userId, displayName: r.userName),
+                  user: r.user,
                   reviewId: r.id,
                   onBlocked: () => setState(() => _reviews = _reviews.where((x) => x.userId != r.userId).toList()),
                   onRemoved: () => setState(() => _reviews = _reviews.where((x) => x.id != r.id).toList()),
@@ -483,15 +484,9 @@ class ReviewCard extends StatelessWidget {
           if (showAuthor)
             Row(
               children: [
-                Flexible(
-                  child: NameLink(
-                    review.userName,
-                    onTap: () => showUserProfile(
-                      context,
-                      UserDto(id: review.userId, displayName: review.userName, reviewedPlaces: review.userReviewedPlaces),
-                    ),
-                  ),
-                ),
+                GestureDetector(onTap: () => showUserProfile(context, review.user), child: AvatarView(review.user, radius: 14)),
+                const SizedBox(width: 8),
+                Flexible(child: NameLink(review.userName, onTap: () => showUserProfile(context, review.user))),
                 if (friend) ...[const SizedBox(width: 4), Icon(Icons.group, size: 14, color: context.accent, semanticLabel: 'Kontakt')],
                 const SizedBox(width: 6),
                 TierLabel(Tier.forReviewedPlaces(review.userReviewedPlaces)),

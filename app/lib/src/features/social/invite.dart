@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../ui/avatar.dart';
 import '../../ui/widgets.dart';
 import 'discover.dart';
 import 'friends.dart';
@@ -186,7 +187,7 @@ class _InviterBannerState extends State<InviterBanner> {
           return GlassCard(
             child: Row(
               children: [
-                const Text('🥙', style: TextStyle(fontSize: 28)),
+                AvatarView(inviter),
                 const SizedBox(width: 12),
                 Expanded(child: Text('${inviter.displayName} hat dich eingeladen. Nach der Anmeldung seid ihr befreundet.')),
               ],

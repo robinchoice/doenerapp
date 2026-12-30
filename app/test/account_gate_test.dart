@@ -8,6 +8,7 @@ import 'package:doener_app/src/core/location.dart';
 import 'package:doener_app/src/core/session.dart';
 import 'package:doener_app/src/features/social/friends.dart';
 import 'package:doener_app/src/features/ranking/ranking_screen.dart';
+import 'package:doener_app/src/features/place/check_in_sheet.dart';
 import 'package:doener_app/src/features/place/review_sheet.dart';
 import 'package:doener_app/src/ui/widgets.dart';
 import 'package:doener_app/src/features/start/start_screen.dart';
@@ -159,6 +160,38 @@ void main() {
     tester.view.displayFeatures = [];
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(RankingScreen)), same(ranking));
+  });
+
+  testWidgets('swiping moves between the tabs, skips check-in and keeps their state', (tester) async {
+    await _pumpApp(tester, loggedIn: true, name: 'Robin', invitePromptDone: true);
+    int selected() => tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+    Future<void> swipe(double dx, {Offset from = const Offset(195, 500)}) async {
+      await tester.flingFrom(from, Offset(dx, 0), 1500);
+      await tester.pumpAndSettle();
+    }
+
+    final start = tester.state(find.byType(StartScreen));
+    await swipe(250);
+    expect(selected(), 0);
+    await swipe(-250);
+    expect(selected(), 1);
+    expect(find.byType(RankingScreen).hitTestable(), findsOneWidget);
+    await swipe(-250);
+    expect(selected(), 3);
+    expect(find.byType(CheckInSheet), findsNothing);
+
+    // The map keeps sideways drags, its edges change the tab.
+    await swipe(-150);
+    expect(selected(), 3);
+    await swipe(-250, from: const Offset(380, 400));
+    expect(selected(), 4);
+    await swipe(-250);
+    expect(selected(), 4);
+
+    await tester.tap(find.text('Start').last);
+    await tester.pumpAndSettle();
+    expect(selected(), 0);
+    expect(tester.state(find.byType(StartScreen)), same(start));
   });
 
   testWidgets('review draft survives resize and remains reachable above keyboard and safe areas', (tester) async {

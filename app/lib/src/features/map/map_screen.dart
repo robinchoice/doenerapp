@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:doener_models/doener_models.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
@@ -23,6 +24,10 @@ const _maxFetchSpanDeg = 0.5;
 
 /// Names of rated places from this zoom on, further out they'd overlap.
 const _namesFromZoom = 15.0;
+
+/// Strips along the sides of the map where a swipe changes the tab instead of
+/// moving the map. Wider than the edge Android reserves for its back gesture.
+const _swipeEdge = 32.0;
 
 /// Whether people found food for [diet] at [place]. Unknown places stay on
 /// the map, faded — most places aren't rated that far yet.
@@ -212,7 +217,19 @@ class _MapScreenState extends State<MapScreen> {
                   },
                   onCameraIdle: _load,
                   markers: markers,
+                  // Without this the swipe between the tabs takes sideways drags from the map.
+                  gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
                 ),
+                // Ends above Google's logo and the zoom buttons on the web.
+                for (final left in [true, false])
+                  Positioned(
+                    top: 0,
+                    bottom: 120,
+                    left: left ? 0 : null,
+                    right: left ? null : 0,
+                    width: _swipeEdge,
+                    child: PointerInterceptor(child: const AbsorbPointer(child: SizedBox.expand())),
+                  ),
                 // On the web the map is a DOM element that still takes the touches under an
                 // open sheet. The browser then cancels the sheet's scrolling.
                 if (kIsWeb && ModalRoute.isCurrentOf(context) == false)

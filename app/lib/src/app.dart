@@ -290,11 +290,13 @@ class HomeShell extends StatefulWidget {
 
 /// Start · Ranking · 🥙 · Karte · Profil. The middle button is no tab: it
 /// checks in at the shop the user is standing at and is grey anywhere else.
+/// Swiping moves between the tabs and skips that button.
 class _HomeShellState extends State<HomeShell> {
   static const _rankingTab = 1;
   static const _checkInTab = 2;
   static const _mapTab = 3;
   int _tab = 0;
+  final _pages = PageController();
   late final LocationService _location = context.read<LocationService>();
   late final Reminders? _reminders = context.read<Reminders?>();
   late final Push? _push = context.read<Push?>();
@@ -327,6 +329,7 @@ class _HomeShellState extends State<HomeShell> {
     _push?.opened.removeListener(_openPush);
     _push?.less.removeListener(_openLess);
     _data.reviewRequest.removeListener(_openReviewRequest);
+    _pages.dispose();
     super.dispose();
   }
 
@@ -407,6 +410,11 @@ class _HomeShellState extends State<HomeShell> {
     if (place != null) showAppSheet(context, (_) => ReviewSheet(place: place));
   }
 
+  void _openTab(int tab) {
+    setState(() => _tab = tab);
+    _pages.jumpToPage(tab < _checkInTab ? tab : tab - 1);
+  }
+
   List<PlaceDto> _nearby(AppData data) {
     final position = _location.position;
     return position == null ? const [] : data.placesWithin(position.latitude, position.longitude, checkInRadius);
@@ -483,18 +491,24 @@ class _HomeShellState extends State<HomeShell> {
       (icon: const Icon(Icons.map_outlined), selected: const Icon(Icons.map), label: 'Karte'),
       (icon: profileIcon, selected: const Icon(Icons.account_circle), label: 'Profil'),
     ];
-    void select(int i) => i == _checkInTab ? _checkIn() : setState(() => _tab = i);
-    final body = IndexedStack(
-      index: _tab < _checkInTab ? _tab : _tab - 1,
+    void select(int i) => i == _checkInTab ? _checkIn() : _openTab(i);
+    final tabs = {
+      0: column(StartScreen(
+        onCheckIn: _checkIn,
+        onOpenMap: () => _openTab(_mapTab),
+        onOpenRanking: () => _openTab(_rankingTab),
+      )),
+      _rankingTab: column(const RankingScreen()),
+      _mapTab: const MapScreen(),
+      4: column(const ProfileScreen()),
+    };
+    final body = PageView(
+      controller: _pages,
+      // Builds the neighbouring tabs ahead, so a swipe doesn't uncover an empty page.
+      allowImplicitScrolling: true,
+      onPageChanged: (page) => setState(() => _tab = tabs.keys.elementAt(page)),
       children: [
-        column(StartScreen(
-          onCheckIn: _checkIn,
-          onOpenMap: () => setState(() => _tab = _mapTab),
-          onOpenRanking: () => setState(() => _tab = _rankingTab),
-        )),
-        column(const RankingScreen()),
-        const MapScreen(),
-        column(const ProfileScreen()),
+        for (final MapEntry(key: tab, value: screen) in tabs.entries) _TabPage(active: tab == _tab, child: screen),
       ],
     );
     return Scaffold(
@@ -547,6 +561,31 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// Keeps a tab's state while it is swiped away, and keeps keyboard focus and
+/// screen readers out of it until it is back.
+class _TabPage extends StatefulWidget {
+  final bool active;
+  final Widget child;
+  const _TabPage({required this.active, required this.child});
+
+  @override
+  State<_TabPage> createState() => _TabPageState();
+}
+
+class _TabPageState extends State<_TabPage> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ExcludeFocus(
+      excluding: !widget.active,
+      child: ExcludeSemantics(excluding: !widget.active, child: widget.child),
     );
   }
 }
